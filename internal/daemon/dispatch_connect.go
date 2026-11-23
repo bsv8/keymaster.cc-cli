@@ -34,6 +34,8 @@ func connectRequirement(method string) (requirement string, ok bool) {
 		return "", true
 	case method == "payment.pay" || method == "payment.status":
 		return "", true
+	case method == "domain.profiles" || method == "domain.get_public_key":
+		return "", true
 	case method == "channel.publish" || method == "channel.subscription_set":
 		return "", true
 	case method == "msfile.stat" || method == "msfile.seed.read" || method == "msfile.block.read":
@@ -580,6 +582,15 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 	}
 	appCtx := WithAppCaller(ctx)
 	switch {
+	case method == "domain.profiles" || method == "domain.get_public_key":
+		result, binaries, perr := d.opConnectDomain(appCtx, auth.Network, method, paramsSnap)
+		if perr != nil {
+			return nil, nil, perr
+		}
+		if _, perr := d.validateConnectAuth(authorizationID, origin); perr != nil {
+			return nil, nil, perr
+		}
+		return result, binaries, nil
 	case method == "payment.status":
 		res, perr := d.opConnectPaymentStatus(appCtx, auth, paramsSnap, origin)
 		if perr != nil {

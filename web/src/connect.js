@@ -364,6 +364,16 @@ function sdkError(method, perr) {
   if ((code === 'NOT_FOUND' || code === 'BAD_REQUEST') && message.includes('授权')) {
     return { code: 'authorization_expired', message };
   }
+  if (method === 'domain.profiles' || method === 'domain.get_public_key') {
+    switch (code) {
+      case 'invalid_name':
+      case 'name_not_found':
+      case 'domain_service_not_configured':
+      case 'domain_service_unavailable':
+      case 'domain_network_mismatch':
+        return { code, message };
+    }
+  }
   if (method.startsWith('cipher.')) {
     if (code === 'BAD_REQUEST' && message === 'Decrypt failed') return { code: 'decrypt_failed', message };
     switch (code) {
@@ -500,7 +510,15 @@ async function handleRequest(req, recv) {
       await pumpPendingApprovals(raw.result.approvalId);
       return;
     }
-    recv.replyResult(req, toSdkResult(method, raw.result, raw.binaries || {}));
+    if (method === 'domain.profiles') {
+      const data = bytesOf(raw.binaries?.profiles);
+      if (!data) throw new Error('后台未返回域名资料');
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const profiles = await new Response(stream).json();
+      recv.replyResult(req, profiles);
+    } else {
+      recv.replyResult(req, toSdkResult(method, raw.result, raw.binaries || {}));
+    }
   } catch (e) {
     if (signal.aborted) return;
     const perr = e?.code && e?.message ? { code: e.code, message: e.message } : null;

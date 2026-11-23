@@ -140,6 +140,7 @@ type Settings struct {
 	FeeRateSatoshisPerKb int64          `json:"feeRateSatoshisPerKb"`
 	Scheduler            Scheduler      `json:"scheduler"`
 	Services             Services       `json:"services"`
+	DomainServers        []DomainServer `json:"domainServers,omitempty"`
 	Server               ServerDefaults `json:"server"`
 }
 
@@ -349,7 +350,7 @@ func validateSettings(st *Settings) error {
 	if strings.Contains(st.WOCAPIKey, "\n") {
 		return errors.New("WOC API Key 无效")
 	}
-	return nil
+	return validateDomainServers(st.DomainServers)
 }
 
 // validateCollector checks multi-target collector settings and intervals.

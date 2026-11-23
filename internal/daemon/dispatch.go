@@ -479,8 +479,26 @@ func (d *Daemon) opSettingsUpdate(ctx context.Context, p kmapi.SettingsUpdate) (
 	if e := d.needRunning(); e != nil {
 		return nil, e
 	}
+	var domainServers []appconfig.DomainServer
+	if p.DomainServers != nil {
+		_, current, err := d.store.Snapshot()
+		if err != nil {
+			return nil, errDetail(kmapi.ErrInternal, "无法读取域名服务设置")
+		}
+		if current.Revision != p.Revision {
+			return nil, errDetail(kmapi.ErrConflict, "设置已更新，请刷新后重试")
+		}
+		var perr *kmapi.ErrorDetail
+		domainServers, perr = discoverDomainServers(ctx, p.DomainServers, current.DomainServers)
+		if perr != nil {
+			return nil, perr
+		}
+	}
 	d.settingsApplyMu.Lock()
 	updated, err := d.store.UpdateSettings(p.Revision, func(next *appconfig.Settings) error {
+		if p.DomainServers != nil {
+			next.DomainServers = domainServers
+		}
 		return applySettingsUpdate(next, &p)
 	})
 	if err != nil {

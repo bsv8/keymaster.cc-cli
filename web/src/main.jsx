@@ -11,6 +11,7 @@ import { OverviewApps } from './overviewApps.jsx';
 import { GlobalApproval } from './approvalCenter.jsx';
 import { MarketPage, AppDetailPage } from './appMarket.jsx';
 import { MarketSettingsPage } from './marketSettings.jsx';
+import { DomainSettings } from './domainSettings.jsx';
 import { PluginDiagnosticsPage } from './pluginDiagnostics.jsx';
 
 const TABS = [
@@ -291,6 +292,7 @@ function SettingsPage({ onTheme }) {
           language: s.language,
           wocApiKey: s.wocApiKey || '',
           feeRateSatoshisPerKb: Number(s.feeRateSatoshisPerKb),
+          domainServers: s.domainServers || [],
           scheduler: {
             maxBlockPriceSatoshis: String(s.scheduler.maxBlockPriceSatoshis ?? '0'),
             poolBlocks: Number(s.scheduler.poolBlocks),
@@ -371,6 +373,7 @@ function SettingsPage({ onTheme }) {
           <label>{t('WoC API Key')}<input value={s.wocApiKey || ''} onChange={(e) => set({ wocApiKey: e.target.value })} autoComplete="off" placeholder={t('可选')} /></label>
           <label>{t('手续费率 sats/KB')}<input data-testid="settings-fee-rate" type="number" value={s.feeRateSatoshisPerKb ?? ''} onChange={(e) => set({ feeRateSatoshisPerKb: e.target.value === '' ? 0 : Number(e.target.value) })} /></label>
         </div>
+        <DomainSettings servers={s.domainServers || []} onChange={domainServers => set({ domainServers })} />
         <h3>{t('调度')}</h3>
         <div className="formgrid">
           <label>{t('块价上限 sats')}<input value={s.scheduler.maxBlockPriceSatoshis} onChange={(e) => setSched({ maxBlockPriceSatoshis: e.target.value })} className="mono" /></label>
