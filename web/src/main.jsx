@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import './appearance.css';
+import { AppearanceSettings, useAppearance } from './appearance.jsx';
 import { WalletFrame, WalletOnboarding, WalletUnlock } from './walletEntry.jsx';
 import { t, setLang, resolveLang } from './i18n.js';
 import { watchTopics } from './subscribe.js';
@@ -24,27 +26,6 @@ const TABS = [
   { id: 'apps', label: '应用市场' },
   { id: 'plugins', label: '插件' },
 ];
-
-function useAppliedTheme(theme) {
-  useEffect(() => {
-    // Theme single-source is settings; default follows the OS.
-    // No localStorage is used anywhere.
-    const root = document.documentElement;
-    if (!theme || theme === 'system') {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      const apply = () => {
-        const t = mq.matches ? 'dark' : 'light';
-        root.dataset.theme = t;
-        root.style.colorScheme = t;
-      };
-      apply();
-      mq.addEventListener('change', apply);
-      return () => mq.removeEventListener('change', apply);
-    }
-    root.dataset.theme = theme;
-    root.style.colorScheme = theme;
-  }, [theme]);
-}
 
 async function client() {
   return getClient();
@@ -242,7 +223,7 @@ function CollectorPage() {
   );
 }
 
-function SettingsPage({ onTheme }) {
+function SettingsPage() {
   const [s, setS] = useState(null);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState('');
@@ -271,7 +252,6 @@ function SettingsPage({ onTheme }) {
       return load();
     }
   }), [load]);
-  useEffect(() => { if (s) onTheme(s.theme); }, [s, onTheme]);
 
   if (!s) return <section className="card"><h2>{t('设置')}</h2>{err ? <p className="error">{err}</p> : <p className="hint">{t('加载中…')}</p>}</section>;
 
@@ -287,7 +267,6 @@ function SettingsPage({ onTheme }) {
       const updated = await (await client()).updateSettings({
           revision: s.revision,
           port: Number(s.port),
-          theme: s.theme,
           applicationOpenMode: s.applicationOpenMode,
           language: s.language,
           wocApiKey: s.wocApiKey || '',
@@ -349,13 +328,6 @@ function SettingsPage({ onTheme }) {
         <h3>{t('通用')}</h3>
         <div className="formgrid">
           <label>{t('端口（重启生效）')}{num(s.port, (v) => set({ port: v }))}</label>
-          <label>{t('主题')}
-            <select value={s.theme} onChange={(e) => set({ theme: e.target.value })}>
-              <option value="system">{t('跟随系统')}</option>
-              <option value="light">{t('浅色')}</option>
-              <option value="dark">{t('深色')}</option>
-            </select>
-          </label>
           <label>{t('语言')}
             <select value={['system', 'zh', 'en', 'ja'].includes(s.language) ? s.language : 'system'} onChange={(e) => set({ language: e.target.value })}>
               <option value="system">{t('跟随系统')} (system)</option>
@@ -455,7 +427,7 @@ function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
-  const [theme, setTheme] = useState('system');
+  const [appearance, updateAppearance] = useAppearance();
   const [lang, setLangUi] = useState('zh');
   const [status, setStatus] = useState(null);
   const initializing = useRef(false);
@@ -477,8 +449,6 @@ function App() {
   const [conn, setConn] = useState('connecting');
   const instanceRef = useRef('');
   const workspace = useWorkspace({ status, info, conn });
-
-  useAppliedTheme(theme);
 
   useEffect(() => onConnectionStatus(setConn), []);
   useEffect(() => {
@@ -546,7 +516,6 @@ function App() {
       setTasks(t.tasks || []);
       const st = await c.getSettings().catch(() => null);
       if (!current(c)) return;
-      if (st?.theme) setTheme(st.theme);
       {
         const L = resolveLang(st?.language);
         setLang(L);
@@ -810,14 +779,14 @@ function App() {
 
       {page === 'collect' && <CollectorPage />}
 
-      {page === 'settings' && <><SettingsPage onTheme={setTheme} /><section className="card"><h2>应用通知</h2><div id="application-reminders-settings" /></section></>}
+      {page === 'settings' && <><AppearanceSettings appearance={appearance} onChange={updateAppearance} /><SettingsPage /><section className="card"><h2>应用通知</h2><div id="application-reminders-settings" /></section></>}
 
       {page === 'apps' && <MarketPage navigate={setPage} />}
       {page.startsWith('/app/') && <AppDetailPage key={page} appId={page.slice(5)} navigate={setPage} />}
       {page === 'market-settings' && <MarketSettingsPage navigate={setPage} />}
       {page === 'plugins' && <PluginDiagnosticsPage />}
 
-          <p className="hint">{t('主题跟随系统或设置页选择（settings 唯一来源，本页不写 localStorage）。远程访问请自备反向代理与认证。')}</p>
+          <p className="hint">{t('外观偏好仅存于当前浏览器。远程访问请自备反向代理与认证。')}</p>
         </div>
         </div>
         <div className="workspace-app-outlet" role="tabpanel" aria-labelledby={workspace.active ? `tab-${encodeURIComponent(workspace.active)}` : undefined} ref={workspace.outletRef} hidden={!workspace.active} />

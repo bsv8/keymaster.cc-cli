@@ -12,12 +12,14 @@ Keymaster CLI（命令 `km`）：单二进制 Go 程序，下载与售卖 BitFS 
 剩余（阻断项）：正式下载入口接调度器（价格杆/席位/推荐名 Top5、多卖方采购）、
 浏览器互通的上游报价刷新竞态、仲裁服务可用分支、部分验收矩阵项。
 
+内嵌 Web 的「设置 → 外观」可以选择主题模式和模板色。选择立即生效，并保存在当前浏览器。四种模板分别提供浅色和深色配色。
+
 ## 构建
 
 当前后台 API 和 Web 连接已接入 WebLoom 插件运行时，前后台共享
 `pluginmanifest/catalog.json` 的方法归属。Go 使用正式
-`github.com/bsv8/WebLoom/go@v0.6.1` 与 `github.com/bsv8/KeymasterAPIProtocol@v0.1.5`；
-Web 使用 `webloom-framework@0.6.1` 和 `keymaster-api-protocol@0.1.5` 的精确发布版本。
+`github.com/bsv8/WebLoom/go@v0.6.2` 与 `github.com/bsv8/KeymasterAPIProtocol@v0.1.6`；
+Web 使用 `webloom-framework@0.6.2` 和 `keymaster-api-protocol@0.1.5` 的精确发布版本。
 在本项目 `web/` 执行 `npm ci && npm run build`，再构建 Go；生成的 Web dist 嵌入二进制。
 业务对象与存储尚未全部从 Daemon 收回所属插件，不能将 API 接入视为完整存储改造。
 

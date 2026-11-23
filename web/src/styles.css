@@ -1,12 +1,12 @@
 :root {
-  --bg: #f1f4f9;
-  --card: #ffffff;
-  --text: #16213a;
-  --muted: #67748b;
-  --border: #e3e9f2;
-  --accent: #2456e6;
-  --accent-soft: #e8effe;
-  --accent-ink: #ffffff;
+  --bg: var(--appearance-bg);
+  --card: var(--appearance-surface);
+  --text: var(--appearance-text);
+  --muted: var(--appearance-muted);
+  --border: var(--appearance-border);
+  --accent: var(--template-color);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--card));
+  --accent-ink: var(--template-ink);
   --danger: #c0362c;
   --danger-soft: #fdecea;
   --ok: #0e7a4f;
@@ -20,14 +20,6 @@
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
 }
 :root[data-theme="dark"] {
-  --bg: #0b0e14;
-  --card: #141926;
-  --text: #eef2f8;
-  --muted: #93a0b8;
-  --border: #232c44;
-  --accent: #7aa5ff;
-  --accent-soft: #1b2a52;
-  --accent-ink: #0b1220;
   --danger: #ff8a80;
   --danger-soft: #3a1d1d;
   --ok: #5fd6a4;
@@ -49,7 +41,7 @@ body {
   line-height: 1.55;
 }
 /* 工作区对齐 keymaster.cc；iframe 保持固定父节点，切换仅隐藏。 */
-.layout { display:flex; flex-direction:column; height:100dvh; overflow:hidden; }
+.layout { background:var(--template-gradient),var(--bg); display:flex; flex-direction:column; height:100dvh; overflow:hidden; }
 .layout [hidden] { display:none!important; }
 .topbar { display:flex; align-items:center; gap:8px; min-height:48px; padding:6px 16px; background:var(--card); border-bottom:1px solid var(--border); flex:none; z-index:5; }
 .topbar .spacer { flex:1; }
@@ -61,7 +53,7 @@ body {
 .nav { display:flex; flex-direction:column; gap:3px; }
 .nav button,.workspace-app-menu-row button { background:transparent; color:var(--text); text-align:left; font-weight:400; border-radius:5px; padding:8px 10px; }
 .nav button:hover,.workspace-app-menu-row button:hover { background:var(--bg); }
-.nav button.active,.workspace-app-menu-row button[aria-current=true] { background:var(--accent-soft); }
+.nav button.active,.workspace-app-menu-row button[aria-current=true] { background:var(--accent-soft); box-shadow:inset 3px 0 0 var(--accent); }
 .workspace-app-menu-row { display:flex; min-width:0; }
 .workspace-app-menu-row > button:first-child { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .main { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; }
@@ -240,7 +232,7 @@ button.overview-app-tile:hover:not(:disabled) { background: var(--bg); }
 .directory-dialog { color:var(--text); width:calc(100% - 32px); max-height:82dvh; }
 .directory-dialog h2 { margin-top:0; }
 
-.wallet-entry { min-height:100dvh; padding:24px 16px 48px; background:var(--bg); }
+.wallet-entry { min-height:100dvh; padding:24px 16px 48px; background:var(--template-gradient),var(--bg); }
 .wallet-entry-brand { display:flex; align-items:center; gap:10px; max-width:920px; margin:0 auto 36px; font-size:20px; }
 .wallet-entry-panel { max-width:800px; margin:auto; padding:clamp(20px,4vw,40px); border:1px solid var(--border); border-radius:16px; background:var(--card); }
 .wallet-entry-panel h1 { margin:0 0 16px; font-size:clamp(1.5rem,3vw,2rem); }

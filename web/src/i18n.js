@@ -4,6 +4,12 @@ let lang = 'zh';
 
 const D = {
 en: {
+'外观': 'Appearance',
+'模板色': 'Color template',
+'橘黄': 'Amber',
+'天青蓝': 'Sky blue',
+'翡翠绿': 'Jade green',
+'葡萄紫': 'Grape purple',
 '钱包密码': 'Wallet password',
 '售卖目录': 'Sale directory',
 '介绍': 'Description',
@@ -74,7 +80,7 @@ en: {
 '大小': 'Size',
 '价格': 'Price',
 '身份为 根路径+相对路径；* 为文件独立价。目录不可访问显错，不自动删除。': 'Identity is root path + relative path; * is a per-file price. Inaccessible dirs show errors.',
-'主题跟随系统或设置页选择（settings 唯一来源，本页不写 localStorage）。远程访问请自备反向代理与认证。': 'Theme follows system or the settings page (settings is the only source). Bring your own reverse proxy for remote access.',
+'外观偏好仅存于当前浏览器。远程访问请自备反向代理与认证。': 'Appearance preferences are saved in this browser. Bring your own reverse proxy and authentication for remote access.',
 '采集目标': 'Collectors',
 '每次提交发往每个启用的 Collector': 'Every submission goes to each enabled collector',
 '名称': 'Name',
@@ -268,6 +274,12 @@ en: {
 '重试': 'Retry',
 },
 ja: {
+'外观': '外観',
+'模板色': 'テーマカラー',
+'橘黄': 'アンバー',
+'天青蓝': 'スカイブルー',
+'翡翠绿': 'ジェイドグリーン',
+'葡萄紫': 'グレープパープル',
 '钱包密码': 'ウォレットのパスワード',
 '售卖目录': '販売ディレクトリ',
 '介绍': '説明',
@@ -338,7 +350,7 @@ ja: {
 '大小': 'サイズ',
 '价格': '価格',
 '身份为 根路径+相对路径；* 为文件独立价。目录不可访问显错，不自动删除。': 'IDはルートパス+相対パス。「*」は個別価格。到達不可はエラー表示。',
-'主题跟随系统或设置页选择（settings 唯一来源，本页不写 localStorage）。远程访问请自备反向代理与认证。': 'テーマはシステム/設定ページに従います。リモートはリバースプロキシを用意してください。',
+'外观偏好仅存于当前浏览器。远程访问请自备反向代理与认证。': '外観設定は現在のブラウザーに保存されます。リモートアクセスにはリバースプロキシと認証を用意してください。',
 '采集目标': '収集先',
 '每次提交发往每个启用的 Collector': '各送信は有効なCollector全てへ送られます',
 '名称': '名称',
