@@ -54,6 +54,8 @@ type session struct {
 	attemptID        string
 	requestMessageID channels.MessageID
 	buyerPublicKey   channels.PublicKey
+	inboundMu        sync.Mutex
+	nextSequence     int64
 }
 
 // NewInbox creates the adapter for the seller identity.
@@ -85,7 +87,9 @@ func (i *Inbox) Start(ctx context.Context) error {
 		if channel != i.Channel() {
 			return
 		}
-		_ = i.Handle(contentJSON)
+		if err := i.Handle(contentJSON); err != nil && os.Getenv("KEYMASTER_ENV") == "dev" {
+			fmt.Fprintf(os.Stderr, "signal: inbox delivery rejected: %v\n", err)
+		}
 	})
 	return nil
 }
@@ -171,17 +175,8 @@ func (i *Inbox) Send(ctx context.Context, envelope webrtcinterconnect.Envelope) 
 	if _, err := i.Client.Publish(ctx, targetChannel, encoded); err != nil {
 		return fmt.Errorf("signal: publish signal: %w", err)
 	}
-	if os.Getenv("KM_SIGNAL_DEBUG") == "1" {
-		detail := ""
-		if envelope.Signal.Candidate != nil {
-			detail = " candidate=" + envelope.Signal.Candidate.Candidate
-		} else if envelope.Signal.SDP != "" {
-			detail = " sdp=" + strings.ReplaceAll(envelope.Signal.SDP, "\r\n", " | ")
-			if len(detail) > 800 {
-				detail = detail[:800]
-			}
-		}
-		fmt.Fprintf(os.Stderr, "signal: sent %s session=%s%s\n", envelope.Signal.Type, envelope.ConnectionID, detail)
+	if os.Getenv("KEYMASTER_ENV") == "dev" {
+		fmt.Fprintf(os.Stderr, "signal: sent %s session=%s\n", envelope.Signal.Type, envelope.ConnectionID)
 	}
 	return nil
 }
@@ -245,24 +240,21 @@ func (i *Inbox) Handle(contentJSON []byte) error {
 	if i.Now != nil {
 		now = i.Now()
 	}
-	if os.Getenv("KM_SIGNAL_DEBUG") == "1" {
-		detail := ""
-		if signal.Candidate != nil {
-			detail = " candidate=" + signal.Candidate.Candidate
-		} else if signal.SDP != "" {
-			detail = " sdp=" + strings.ReplaceAll(signal.SDP, "\r\n", " | ")
-			if len(detail) > 800 {
-				detail = detail[:800]
-			}
-		}
-		fmt.Fprintf(os.Stderr, "signal: routed %s session=%s from=%s%s\n", signal.Type, entry.sessionID, opened.FromPublicKey().String(), detail)
+	if os.Getenv("KEYMASTER_ENV") == "dev" {
+		fmt.Fprintf(os.Stderr, "signal: routed %s session=%s\n", signal.Type, entry.sessionID)
 	}
+	// Channel messages have independent message IDs. Preserve their delivery
+	// order when projecting them to the transport's monotonic sequence.
+	entry.inboundMu.Lock()
+	defer entry.inboundMu.Unlock()
+	sequence := entry.nextSequence
+	entry.nextSequence++
 	listener(webrtcinterconnect.Envelope{
 		ConnectionID: entry.sessionID,
 		AttemptID:    entry.attemptID,
 		From:         fromPeerID.String(),
 		To:           toPeerID.String(),
-		Sequence:     0,
+		Sequence:     sequence,
 		ExpiresAtMs:  now.Add(signalLifetime()).UnixMilli(),
 		Signal:       signal,
 	})

@@ -31,8 +31,11 @@ type Demand struct {
 	SeedHashHex   string
 	FromPublicKey string
 	MessageID     string
-	ExpiresAt     time.Time
-	Locators      []hashrequest.Locator
+	// DemandDigest is the Channel VerifiedMessage digest. StreamSeed control
+	// quotes bind the exact verified demand independently of its display ID.
+	DemandDigest []byte
+	ExpiresAt    time.Time
+	Locators     []hashrequest.Locator
 }
 
 // Publisher signs and publishes the buyer's Hash demands.
@@ -92,10 +95,12 @@ func (p *Publisher) PublishDemand(ctx context.Context, seedHashHex string, lifet
 	if err := p.Publish(ctx, HashRequestChannel, encoded); err != nil {
 		return nil, fmt.Errorf("discovery: publish hash request: %w", err)
 	}
+	digest := signed.SignedDigest()
 	return &Demand{
 		SeedHashHex:   seedHashHex,
 		FromPublicKey: hex.EncodeToString(p.PublicKey.Bytes()),
 		MessageID:     messageID.String(),
+		DemandDigest:  digest.Bytes(),
 		ExpiresAt:     now.Add(lifetime),
 		Locators:      append([]hashrequest.Locator(nil), p.Locators...),
 	}, nil
@@ -165,6 +170,7 @@ func (l *Listener) Handle(channel string, contentJSON []byte) error {
 		SeedHashHex:   body.Hash.String(),
 		FromPublicKey: hex.EncodeToString(message.FromPublicKey().Bytes()),
 		MessageID:     message.MessageID().String(),
+		DemandDigest:  message.Digest().Bytes(),
 		ExpiresAt:     time.UnixMilli(message.ExpiresAtMs()),
 		Locators:      append([]hashrequest.Locator(nil), body.Locators...),
 	}

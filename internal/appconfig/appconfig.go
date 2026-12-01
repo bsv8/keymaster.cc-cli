@@ -123,9 +123,16 @@ type Collector struct {
 type ServerDefaults struct {
 	DefaultSeedPriceSatoshis      string    `json:"defaultSeedPriceSatoshis"`
 	DefaultFullBlockPriceSatoshis string    `json:"defaultFullBlockPriceSatoshis"`
+	MaxBlocksPerBatch             uint64    `json:"maxBlocksPerBatch"`
+	StreamSeedMaxBlocksPerBatch   uint64    `json:"streamSeedMaxBlocksPerBatch"`
 	ArbiterPublicKeys             []string  `json:"arbiterPublicKeys,omitempty"`
 	Collector                     Collector `json:"collector"`
 }
+
+const (
+	defaultStaticSaleBatchBlocks     = 16
+	defaultStreamSeedSaleBatchBlocks = 64
+)
 
 // Settings is the settings.json document. Port is resettable; the network
 // identity lives in info.json.
@@ -334,6 +341,10 @@ func validateSettings(st *Settings) error {
 			return errors.New("server 缺省售价无效")
 		}
 	}
+	if st.Server.MaxBlocksPerBatch < 1 || st.Server.MaxBlocksPerBatch > 64 ||
+		st.Server.StreamSeedMaxBlocksPerBatch < 1 || st.Server.StreamSeedMaxBlocksPerBatch > 64 {
+		return errors.New("server 每批块数必须在 1 到 64 之间")
+	}
 	if err := validateCollector(&st.Server.Collector); err != nil {
 		return err
 	}
@@ -439,6 +450,8 @@ func defaultsSettings(network string) *Settings {
 		Server: ServerDefaults{
 			DefaultSeedPriceSatoshis:      price,
 			DefaultFullBlockPriceSatoshis: price,
+			MaxBlocksPerBatch:             defaultStaticSaleBatchBlocks,
+			StreamSeedMaxBlocksPerBatch:   defaultStreamSeedSaleBatchBlocks,
 			Collector:                     defaultsCollector(),
 		},
 	}
@@ -581,6 +594,12 @@ func applySettingsDefaults(st *Settings, network string) {
 	}
 	if st.Server.DefaultFullBlockPriceSatoshis == "" {
 		st.Server.DefaultFullBlockPriceSatoshis = DefaultPrices(network)
+	}
+	if st.Server.MaxBlocksPerBatch == 0 {
+		st.Server.MaxBlocksPerBatch = defaultStaticSaleBatchBlocks
+	}
+	if st.Server.StreamSeedMaxBlocksPerBatch == 0 {
+		st.Server.StreamSeedMaxBlocksPerBatch = defaultStreamSeedSaleBatchBlocks
 	}
 	if len(st.Services.SatSuppliers) == 0 {
 		st.Services.SatSuppliers = []Supplier{{

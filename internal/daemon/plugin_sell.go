@@ -11,6 +11,10 @@ import (
 // sellAPIPlugin 把正式 API 方法归到业务单元；不改变原有业务校验与资金责任。
 func (d *Daemon) sellAPIPlugin() webloom.Plugin {
 	return apiPlugin("sell", map[string]apiHandler{
+		kmapi.MethodLivePublishBegin:  d.livePublishBegin,
+		kmapi.MethodLivePublishAppend: d.livePublishCommand(kmapi.MethodLivePublishAppend),
+		kmapi.MethodLivePublishFinish: d.livePublishCommand(kmapi.MethodLivePublishFinish),
+		kmapi.MethodLivePublishAbort:  d.livePublishCommand(kmapi.MethodLivePublishAbort),
 		kmapi.MethodRootsList: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
 			res, perr := d.opRootsList(ctx)
 			return res, nil, perr

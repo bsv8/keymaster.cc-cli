@@ -83,8 +83,9 @@ type Daemon struct {
 	chainMu           sync.Mutex
 	chain             *woc.Client
 
-	tasks *taskManager
-	roots *rootsManager
+	tasks            *taskManager
+	roots            *rootsManager
+	livePublications sync.Map
 
 	collectors *collectorsManager
 

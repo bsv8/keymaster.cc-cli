@@ -8,12 +8,13 @@ require (
 	github.com/bsv8/BitFSProtocol v0.6.0
 	github.com/bsv8/ChannelProtocol v0.6.0
 	github.com/bsv8/KeyHold/go/v2 v2.1.0
-	github.com/bsv8/KeymasterAPIProtocol v0.1.6
+	github.com/bsv8/KeymasterAPIProtocol v0.1.7
 	github.com/bsv8/KeymasterMarketProtocol v0.1.1
 	github.com/bsv8/MasterSeed v1.1.0
 	github.com/bsv8/SatSubscriptionProtocol v0.3.0
+	github.com/bsv8/StreamSeed v0.2.0
 	github.com/bsv8/bitcoin-libp2p v0.3.2
-	github.com/bsv8/keymaster.cc-download-scheduler v0.3.0
+	github.com/bsv8/keymaster.cc-download-scheduler v0.4.0
 	github.com/bsv8/keymaster.cc-utxo-manager v0.7.0
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
 	github.com/fxamacker/cbor/v2 v2.9.2
@@ -45,7 +46,7 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bsv8/MultisigPool/v4 v4.0.0 // indirect
 	github.com/bsv8/WebLoom/go v0.6.2
-	github.com/bsv8/keymaster.cc-bitfs v0.1.0
+	github.com/bsv8/keymaster.cc-bitfs v0.3.0
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cyberphone/json-canonicalization v0.0.0-20241213102144-19d51d7fe467 // indirect
 	github.com/davidlazar/go-crypto v0.0.0-20200604182044-b73af7476f6c // indirect
@@ -80,7 +81,7 @@ require (
 	github.com/multiformats/go-multibase v0.3.0 // indirect
 	github.com/multiformats/go-multicodec v0.10.0 // indirect
 	github.com/multiformats/go-multihash v0.2.3 // indirect
-	github.com/multiformats/go-multistream v0.6.1 // indirect
+	github.com/multiformats/go-multistream v0.6.1
 	github.com/multiformats/go-varint v0.1.0 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/pbnjay/memory v0.0.0-20210728143218-7b4eea64cf58 // indirect

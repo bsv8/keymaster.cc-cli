@@ -33,6 +33,50 @@ type Entry struct {
 	Error        string
 }
 
+// StreamSeed 派生索引只保存已经过 SDK 认证的对象身份。可用性会在每次节目
+// 报价、归档声明和节点请求时按完整文件重新验证，不能沿用普通映射的长度缓存。
+var (
+	ErrProgramNotFound    = errors.New("catalog: StreamSeed program not found")
+	ErrProgramUnverified  = errors.New("catalog: StreamSeed program failed fresh verification")
+	ErrNodeNotFound       = errors.New("catalog: StreamSeed node not found")
+	ErrSequenceConflict   = errors.New("catalog: StreamSeed node sequence conflict")
+	ErrContentUnavailable = errors.New("catalog: StreamSeed content is unavailable")
+)
+
+// Program 是节目索引中的完整文件映射。
+type Program struct {
+	Entry
+}
+
+// Node 是节目索引中的一个已认证 DATA/END 完整文件。
+type Node struct {
+	Entry
+	ProgramSeedHash  string
+	NodeSeedHash     string
+	NodeID           uint64
+	Kind             uint64
+	PreviousSeedHash string
+}
+
+// StreamState 是当前可用节点推导出的连续链状态；node_id 在 SQLite 中始终为十进制 TEXT。
+type StreamState struct {
+	HasEnd             bool
+	EndNodeID          uint64
+	EndNodeSeed        string
+	Contiguous         bool
+	ConflictCount      int
+	LatestNodeID       uint64
+	LatestNodeSeedHash string
+}
+
+// StreamNotification 是当前通过完整文件重验的最新可售节点。
+type StreamNotification struct {
+	StreamID               string
+	NodeID                 uint64
+	NodeSeedHash           string
+	ChannelPublisherKeyHex string
+}
+
 // Failure 是一次实际文件访问或索引计算失败，不等价于文件已删除。
 type Failure struct{ Path, Reason string }
 
@@ -68,7 +112,7 @@ type Catalog struct {
 	rootLock  *os.File
 	lifecycle sync.RWMutex
 	closed    bool
-	refreshMu sync.Mutex
+	refreshMu sync.RWMutex
 	faultsMu  sync.RWMutex
 	faults    map[string]string
 }
@@ -122,7 +166,41 @@ func OpenDatabase(ctx context.Context, database string) (*Database, error) {
 	err = c.write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS catalog_meta (root_id TEXT PRIMARY KEY, root TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mappings (root_id TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, seed_hash TEXT NOT NULL, blocks INTEGER NOT NULL, seed BLOB NOT NULL, PRIMARY KEY(root_id,path));
-CREATE INDEX IF NOT EXISTS mappings_seed ON mappings(root_id,seed_hash,path);`)
+CREATE INDEX IF NOT EXISTS mappings_seed ON mappings(root_id,seed_hash,path);
+CREATE TABLE IF NOT EXISTS programs (
+ root_id TEXT NOT NULL,
+ program_seed_hash TEXT NOT NULL,
+ path TEXT NOT NULL,
+ size INTEGER NOT NULL,
+ available INTEGER NOT NULL,
+ PRIMARY KEY(root_id,program_seed_hash)
+);
+CREATE TABLE IF NOT EXISTS nodes (
+ root_id TEXT NOT NULL,
+ program_seed_hash TEXT NOT NULL,
+ node_id TEXT NOT NULL,
+ node_seed_hash TEXT NOT NULL,
+ path TEXT NOT NULL,
+ size INTEGER NOT NULL,
+ kind INTEGER NOT NULL,
+ refs_json TEXT NOT NULL,
+ conflict INTEGER NOT NULL,
+ available INTEGER NOT NULL,
+ PRIMARY KEY(root_id,program_seed_hash,node_id,node_seed_hash)
+);
+CREATE INDEX IF NOT EXISTS nodes_program ON nodes(root_id,program_seed_hash,node_id);
+CREATE TABLE IF NOT EXISTS stream_state (
+ root_id TEXT NOT NULL,
+ program_seed_hash TEXT NOT NULL,
+ has_end INTEGER NOT NULL,
+ end_node_id TEXT NOT NULL,
+ end_node_seed_hash TEXT NOT NULL,
+ contiguous INTEGER NOT NULL,
+ conflict_count INTEGER NOT NULL,
+ latest_node_id TEXT NOT NULL,
+ latest_node_seed_hash TEXT NOT NULL,
+ PRIMARY KEY(root_id,program_seed_hash)
+);`)
 		if err != nil {
 			return err
 		}
@@ -461,7 +539,13 @@ func (c *Catalog) Refresh(ctx context.Context, force bool) (Report, error) {
 		report.Removed = len(removed)
 		return nil
 	})
-	return report, err
+	if err != nil {
+		return report, err
+	}
+	if err := c.rebuildStreamSeedIndexes(ctx); err != nil {
+		return report, err
+	}
+	return report, nil
 }
 
 // indexFile 只处理新增、长度变化或显式重算的文件；不以 mtime 判断变化。

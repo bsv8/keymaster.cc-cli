@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -213,11 +214,16 @@ func (d *Daemon) runSellerLoop(ctx context.Context) {
 	publicKey := localSigner.PublicKey()
 	sellerID := hex.EncodeToString(publicKey)
 	admission := bitfs.OpenAdmission()
+	streamSeedNotice := make(chan string, 32)
 	handleDemand := func(demand discovery.Demand) {
-		// Find the root that holds the content.
+		// Find the root that holds the content. A verified StreamSeed program
+		// index takes precedence over the ordinary single-file path.
 		var chosenCat *catalog.Catalog
 		var chosenPricing *pricing.Pricing
 		var chosenRootID string
+		var chosenProgram *catalog.Program
+		var chosenStreamState *catalog.StreamState
+		var programErr error
 		for _, h := range d.roots.list() {
 			if h.deleted {
 				continue
@@ -225,12 +231,40 @@ func (d *Daemon) runSellerLoop(ctx context.Context) {
 			if h.catalog == nil || h.pricing == nil {
 				continue
 			}
-			entry, err := h.catalog.Preferred(ctx, demand.SeedHashHex)
-			if err != nil || entry == nil {
+			program, state, err := h.catalog.Program(ctx, demand.SeedHashHex)
+			if err == nil && program != nil {
+				chosenCat, chosenPricing, chosenRootID = h.catalog, h.pricing, h.root.ID
+				chosenProgram, chosenStreamState = program, state
+				break
+			}
+			if err != nil && !errors.Is(err, catalog.ErrProgramNotFound) {
+				// Keep searching other roots for an authentic copy, but never
+				// silently turn an indexed program into an ordinary file quote.
+				if programErr == nil {
+					programErr = err
+				}
 				continue
 			}
-			chosenCat, chosenPricing, chosenRootID = h.catalog, h.pricing, h.root.ID
-			break
+		}
+		if programErr != nil && chosenProgram == nil {
+			fmt.Fprintf(os.Stderr, "km: StreamSeed 节目不可用 %s: %v\n", demand.MessageID, programErr)
+			return
+		}
+		if chosenProgram == nil {
+			for _, h := range d.roots.list() {
+				if h.deleted {
+					continue
+				}
+				if h.catalog == nil || h.pricing == nil {
+					continue
+				}
+				entry, err := h.catalog.Preferred(ctx, demand.SeedHashHex)
+				if err != nil || entry == nil {
+					continue
+				}
+				chosenCat, chosenPricing, chosenRootID = h.catalog, h.pricing, h.root.ID
+				break
+			}
 		}
 		if chosenCat == nil {
 			return
@@ -241,7 +275,8 @@ func (d *Daemon) runSellerLoop(ctx context.Context) {
 				return bitfsChainFacts(ctx, wocClient)
 			},
 			Catalog: bitfsCatalog{chosenCat}, Pricing: chosenPricing, RootID: chosenRootID,
-			Arbiters: arbiters,
+			MaxBlocksPerBatch: settings.Server.MaxBlocksPerBatch,
+			Arbiters:          arbiters,
 			Arbitration: func(ctx context.Context, key []byte) (seller.ArbitrationFee, error) {
 				_, info, err := arbitrationClient.Select(ctx, [][]byte{key})
 				return seller.ArbitrationFee{BaseSat: info.BaseSat, PerItemSat: info.PerItemSat}, err
@@ -270,6 +305,11 @@ func (d *Daemon) runSellerLoop(ctx context.Context) {
 		}
 		buyerKey, err := protocol.PublicKeyFromBytes(buyerKeyRaw)
 		if err != nil {
+			return
+		}
+		if chosenProgram != nil {
+			service.MaxBlocksPerBatch = settings.Server.StreamSeedMaxBlocksPerBatch
+			serveStreamSeedDemand(ctx, d.roots, chosenCat, demand, *chosenProgram, *chosenStreamState, service, buyerKey, signaling, webrtcTransport, sellerHost, streamSeedNotice)
 			return
 		}
 		sessionID := "d-" + demand.MessageID
@@ -357,6 +397,15 @@ func (d *Daemon) runSellerLoop(ctx context.Context) {
 		fmt.Fprintln(os.Stderr, "km: 订阅 Hash 需求失败:", err)
 		return
 	}
+	notificationDone := make(chan struct{})
+	go func() {
+		defer close(notificationDone)
+		runStreamSeedNotifications(ctx, d.roots, func(publishCtx context.Context, channel string, content []byte) error {
+			_, err := sspClient.Publish(publishCtx, channel, content)
+			return err
+		}, channelKey, streamSeedNotice)
+	}()
+	defer func() { <-notificationDone }()
 	fmt.Println("已接入供应商，监听 Hash 需求（多根）。")
 	<-ctx.Done()
 	waitCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

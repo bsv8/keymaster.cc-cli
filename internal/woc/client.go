@@ -77,7 +77,7 @@ func (c *Client) ListUnspent(ctx context.Context, address string) ([]UTXO, error
 		return nil, fmt.Errorf("woc: address is required")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		c.baseURL+"/address/"+url.PathEscape(address)+"/unspent", nil)
+		c.baseURL+"/address/"+url.PathEscape(address)+"/unspent/all", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -94,12 +94,14 @@ func (c *Client) ListUnspent(ctx context.Context, address string) ([]UTXO, error
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("woc: list unspent status %d: %s", response.StatusCode, snippet(body))
 	}
-	var entries []unspentEntry
-	if err := json.Unmarshal(body, &entries); err != nil {
+	var document struct {
+		Result []unspentEntry `json:"result"`
+	}
+	if err := json.Unmarshal(body, &document); err != nil {
 		return nil, fmt.Errorf("woc: invalid unspent response: %w", err)
 	}
-	utxos := make([]UTXO, 0, len(entries))
-	for _, entry := range entries {
+	utxos := make([]UTXO, 0, len(document.Result))
+	for _, entry := range document.Result {
 		if !txidPattern.MatchString(entry.TxHash) {
 			return nil, fmt.Errorf("woc: invalid txid in unspent response")
 		}

@@ -20,7 +20,7 @@ Keymaster CLI（命令 `km`）：单二进制 Go 程序，下载与售卖 BitFS 
 `pluginmanifest/catalog.json` 的方法归属。Go 使用正式
 `github.com/bsv8/WebLoom/go@v0.6.2` 与 `github.com/bsv8/KeymasterAPIProtocol@v0.1.6`；
 Web 使用 `webloom-framework@0.6.2` 和 `keymaster-api-protocol@0.1.5` 的精确发布版本。
-在本项目 `web/` 执行 `npm ci && npm run build`，再构建 Go；生成的 Web dist 嵌入二进制。
+在本项目 `web/` 执行 `pnpm install --frozen-lockfile && pnpm run build`，再构建 Go；生成的 Web dist 嵌入二进制。
 业务对象与存储尚未全部从 Daemon 收回所属插件，不能将 API 接入视为完整存储改造。
 
 ```sh
@@ -138,6 +138,10 @@ systemd 部署模板与凭据流程见 `deploy/README.md`；运维注意事项�
 
 ## 售卖目录与内容索引
 
+使用 `km live publish --aunel URL --network test --max-publication-fee SAT --title TITLE --cover FILE --width N --height N < input.mp4` 发布直播。命令连接已解锁的 daemon，以当前钱包创建节目单并广播发布交易，输出观看地址。daemon 从标准输入提供的单轨 fMP4 生成媒体节点，正常 EOF 后封存并登记回放。发布钱包须配置一个用于该直播的可售根目录。
+
+使用 `km live ingest --sell-root DIR --channel-public-key HEX --title TITLE --cover FILE < input.mp4` 将单轨 fMP4 写入现有售卖目录。频道公钥填写当前售卖钱包的压缩公钥。命令从标准输入实时处理初始化段和媒体片段，收到完整输入的 EOF 后生成 END，并输出流 ID 和归档终点。可将媒体工具的 fMP4 标准输出直接接到此命令。
+
 售卖目录始终以磁盘为准：Admin 每次直接列文件系统，再关联 SQLite 中已计算的内容映射；不保存另一份文件树。数据库位于 Sell 插件根目录的 `sell/catalog.sqlite`，必须位于售卖目录之外。Admin、需求发现与卖方执行共用一个 Catalog，不保留各自的目录快照。
 
 启动、每 5 秒和 SIGHUP 都执行普通核对：只以相对路径和文件长度判断是否需要计算 MasterSeed；同路径、同长度直接复用 SQLite，不比较修改时间、不重算全文件哈希。因此同路径同长度的内容替换不会被自动识别。Admin 的“强制重新索引”可显式完整重算；普通“刷新目录与索引”只处理新增和长度变化。实际交付的数据块仍验证请求的块哈希，不把索引复用当作交付正确性的证明。
@@ -159,7 +163,7 @@ SQLite 使用 WAL、最多 4 个只读连接与单写连接；所有写入经一
 UTXO manager 唯一 Go 源码位于 `../keymaster.cc-utxo-manager/utxo/`，导入路径为 `github.com/bsv8/keymaster.cc-utxo-manager/utxo`，只依赖标准库，不保留内部副本。
 `internal/wallet` 负责 WoC 初始建池、真实构建/签名/提交及三类回执判断。成功后筛选当前钱包非零 P2PKH 输出，有输出才调用 `InjectP2pkhUtxos([{TxID,Vout,Value}])`；manager 不检查脚本归属，不上报已花费输入；原分配继续锁定，成功或广播未知不得释放，可连续使用找零，不隐式刷新 WoC；显式 `Refresh` 获取新观察。
 
-正式依赖锁定 manager v0.7.0，使用产品原 go.mod 构建，不设置组件本地 replace。工程仓 `npm run parity:utxo-manager` 对照组件 TS／Go 源码，发布依赖验证与源码验证分开。无持久化或恢复测试契约。
+正式依赖锁定 manager v0.7.0，使用产品原 go.mod 构建，不设置组件本地 replace。工程仓 `pnpm run parity:utxo-manager` 对照组件 TS／Go 源码，发布依赖验证与源码验证分开。无持久化或恢复测试契约。
 `internal/woc` 提供 `listunspent`、`tx/raw`、`tx/<txid>/hex` 与 `chain/info`，Base URL 由
 `bsvNetwork` 推导。
 
@@ -173,7 +177,7 @@ UTXO manager 唯一 Go 源码位于 `../keymaster.cc-utxo-manager/utxo/`，导�
 两端均为纯状态机（createTask/step/restoreTask），无时钟、网络、钱包或存储副作用。
 交叉测试在工程仓 `test/keymaster.cc-cli/scheduler/`（状态、命令、视图、唤醒、恢复及资金不变量）；
 TS 单元测试和外围模拟位于 `test/shared/download-scheduler/`。
-构建见 `../keymaster.cc-download-scheduler/README.md`；CLI 不保留 TS/Go 组件副本。统一双语言门禁为工程仓 `npm run test:components:parity`，包括双方快照交换后的续跑比较。发布包验证设 `COMPONENTS_RELEASED=1`；产品精确依赖与真实 CLI 编译运行 `npm run test:components:released`。
+构建见 `../keymaster.cc-download-scheduler/README.md`；CLI 不保留 TS/Go 组件副本。统一双语言门禁为工程仓 `pnpm run test:components:parity`，包括双方快照交换后的续跑比较。发布包验证设 `COMPONENTS_RELEASED=1`；产品精确依赖与真实 CLI 编译运行 `pnpm run test:components:released`。
 
 ## 存储与卖方基础
 

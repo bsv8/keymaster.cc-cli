@@ -133,6 +133,8 @@ func run(args []string) int {
 		return cmdInfo(g, cmdArgs)
 	case "get":
 		return cmdGet(g, cmdArgs)
+	case "live":
+		return cmdLive(g, cmdArgs)
 	case "service":
 		return cmdService(g, cmdArgs)
 	default:
@@ -150,6 +152,8 @@ func run(args []string) int {
 
 func usage(w io.Writer) {
 	fmt.Fprintln(w, `用法:
+  km live ingest --sell-root DIR --channel-public-key HEX --title TITLE --cover FILE
+                         从标准输入接收单轨 fMP4，在售卖目录生成签名媒体节点和 END
   km install [--data-dir DIR]   安装程序、检查初始化状态、生成系统服务
   km daemon [--data-dir DIR] [--port PORT] [--no-tray]
                          运行后台；未初始化时 serve Web 供浏览器初始化，已有钱包时以锁定状态启动；--port 只覆盖本次监听端口，不写回文件；默认启用 Web Admin 与托盘
