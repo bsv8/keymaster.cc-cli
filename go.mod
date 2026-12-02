@@ -8,11 +8,11 @@ require (
 	github.com/bsv8/BitFSProtocol v0.6.0
 	github.com/bsv8/ChannelProtocol v0.6.0
 	github.com/bsv8/KeyHold/go/v2 v2.1.0
-	github.com/bsv8/KeymasterAPIProtocol v0.1.7
+	github.com/bsv8/KeymasterAPIProtocol v0.1.8
 	github.com/bsv8/KeymasterMarketProtocol v0.1.1
 	github.com/bsv8/MasterSeed v1.1.0
 	github.com/bsv8/SatSubscriptionProtocol v0.3.0
-	github.com/bsv8/StreamSeed v0.2.0
+	github.com/bsv8/StreamSeed v0.3.0
 	github.com/bsv8/bitcoin-libp2p v0.3.2
 	github.com/bsv8/keymaster.cc-download-scheduler v0.4.0
 	github.com/bsv8/keymaster.cc-utxo-manager v0.7.0
@@ -131,5 +131,3 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
-
-replace github.com/bsv8/KeymasterAPIProtocol => ../KeymasterAPIProtocol

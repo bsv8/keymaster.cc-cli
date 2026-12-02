@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/bsv8/StreamSeed/manifest"
 	"github.com/bsv8/keymaster.cc-cli/connectenvelope"
 	"github.com/fxamacker/cbor/v2"
 )
@@ -126,7 +127,15 @@ func (a *Aunel) Register(ctx context.Context, publisher *Publisher) (string, str
 	}
 	info := publisher.Program.Info()
 	streamID := publisher.Program.StreamID().Hex()
-	encoded, err := encodeSingleMediaManifest(info.Name, info.Description, info.CoverMediaType, info.CoverBytes, reply.SessionID, streamID)
+	encoded, err := manifest.Encode(manifest.ProgramManifest{
+		Schema:      "bsv8.program-manifest",
+		Version:     1,
+		Kind:        "live",
+		Title:       info.Name,
+		Description: info.Description,
+		Cover:       manifest.Cover{MediaType: info.CoverMediaType, Data: info.CoverBytes},
+		Source:      &manifest.LiveSource{Transport: "streamseed", SessionID: reply.SessionID, StreamID: streamID},
+	})
 	if err != nil {
 		return "", "", err
 	}
