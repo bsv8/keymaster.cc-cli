@@ -138,9 +138,9 @@ systemd 部署模板与凭据流程见 `deploy/README.md`；运维注意事项�
 
 ## 售卖目录与内容索引
 
-使用 `km live publish --aunel URL --network test --max-publication-fee SAT --title TITLE --cover FILE --width N --height N < input.mp4` 发布直播。命令连接已解锁的 daemon，以当前钱包创建节目单并广播发布交易，输出观看地址。daemon 从标准输入提供的单轨 fMP4 生成媒体节点，正常 EOF 后封存并登记回放。发布钱包须配置一个用于该直播的可售根目录。
+使用 `km live publish --aunel URL --network test --max-publication-fee SAT --title TITLE --cover FILE < input.mp4` 发布直播。命令连接已解锁的 daemon，以当前钱包创建单媒体节目单并广播发布交易，输出观看地址。daemon 从标准输入提供的合封 fMP4 生成单条 StreamSeed 流的媒体节点（初始化段与完整分片原样写入），首个完整可解码分片可售后通知 Aunel 开播，正常 EOF 后写 END 并登记回放。发布钱包须配置一个用于该直播的可售根目录。旧分轨参数 --width/--height 已删除，传入即报错。
 
-使用 `km live ingest --sell-root DIR --channel-public-key HEX --title TITLE --cover FILE < input.mp4` 将单轨 fMP4 写入现有售卖目录。频道公钥填写当前售卖钱包的压缩公钥。命令从标准输入实时处理初始化段和媒体片段，收到完整输入的 EOF 后生成 END，并输出流 ID 和归档终点。可将媒体工具的 fMP4 标准输出直接接到此命令。
+使用 `km live ingest --sell-root DIR --channel-public-key HEX --title TITLE --cover FILE < input.mp4` 将合封 fMP4 写入现有售卖目录。频道公钥填写当前售卖钱包的压缩公钥。命令从标准输入实时处理初始化段和完整媒体片段并写入单条 StreamSeed 流，收到完整输入的 EOF 后生成 END，并输出流 ID 和归档终点。可将媒体工具的 fMP4 标准输出直接接到此命令。
 
 售卖目录始终以磁盘为准：Admin 每次直接列文件系统，再关联 SQLite 中已计算的内容映射；不保存另一份文件树。数据库位于 Sell 插件根目录的 `sell/catalog.sqlite`，必须位于售卖目录之外。Admin、需求发现与卖方执行共用一个 Catalog，不保留各自的目录快照。
 

@@ -29,7 +29,7 @@ func cmdLive(g globalFlags, args []string) int {
 		return exitOK
 	}
 	if len(args) == 0 || args[0] != "ingest" {
-		fmt.Fprintln(os.Stderr, "用法: km live publish --aunel URL --network test --max-publication-fee SAT --title TITLE --cover FILE --width N --height N < input.mp4")
+		fmt.Fprintln(os.Stderr, "用法: km live publish --aunel URL --network test --max-publication-fee SAT --title TITLE --cover FILE < input.mp4")
 		return exitUsage
 	}
 	flags := flag.NewFlagSet("km live ingest", flag.ContinueOnError)
@@ -113,16 +113,14 @@ func cmdLivePublish(g globalFlags, args []string) error {
 	flags.StringVar(&request.Network, "network", "", "发布网络 test 或 main")
 	flags.StringVar(&request.Title, "title", "", "直播标题")
 	flags.StringVar(&request.Description, "description", "", "直播简介")
-	flags.IntVar(&request.Width, "width", 0, "视频宽度")
-	flags.IntVar(&request.Height, "height", 0, "视频高度")
 	flags.Uint64Var(&request.MaxPublicationFeeSatoshis, "max-publication-fee", 0, "发布交易矿工费上限（聪）")
 	coverPath := flags.String("cover", "", "封面文件")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || request.AunelOrigin == "" || (request.Network != "test" && request.Network != "main") ||
-		request.Title == "" || request.Width <= 0 || request.Height <= 0 || request.MaxPublicationFeeSatoshis == 0 || *coverPath == "" {
-		return fmt.Errorf("请填写 Aunel 地址、网络、标题、封面、宽高与发布费上限")
+		request.Title == "" || request.MaxPublicationFeeSatoshis == 0 || *coverPath == "" {
+		return fmt.Errorf("请填写 Aunel 地址、网络、标题、封面与发布费上限")
 	}
 	cover, err := readLiveCover(*coverPath)
 	if err != nil {

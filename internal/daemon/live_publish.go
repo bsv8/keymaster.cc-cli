@@ -47,7 +47,7 @@ func (d *Daemon) livePublishBegin(ctx context.Context, raw json.RawMessage, atta
 
 func (d *Daemon) beginLivePublication(ctx context.Context, request kmapi.LivePublishBeginRequest, cover []byte) (kmapi.LivePublishBeginResult, error) {
 	var result kmapi.LivePublishBeginResult
-	if request.Title == "" || request.Width <= 0 || request.Height <= 0 || request.MaxPublicationFeeSatoshis == 0 ||
+	if request.Title == "" || request.MaxPublicationFeeSatoshis == 0 ||
 		len(cover) == 0 || len(cover) > protocol.MaxCoverBytes {
 		return result, fmt.Errorf("直播参数、封面或发布费上限无效")
 	}
@@ -102,7 +102,7 @@ func (d *Daemon) beginLivePublication(ctx context.Context, request kmapi.LivePub
 	if err != nil {
 		return result, err
 	}
-	sessionID, digest, err := aunel.Register(ctx, publisher, request.Width, request.Height)
+	sessionID, digest, err := aunel.Register(ctx, publisher)
 	if err != nil {
 		return result, err
 	}

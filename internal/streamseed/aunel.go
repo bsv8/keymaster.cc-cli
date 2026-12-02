@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -16,7 +17,6 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/bsv8/StreamSeed/manifest"
 	"github.com/bsv8/keymaster.cc-cli/connectenvelope"
 	"github.com/fxamacker/cbor/v2"
 )
@@ -112,9 +112,11 @@ func (a *Aunel) Login(ctx context.Context, privateKey, publicKey []byte, network
 	}, nil)
 }
 
-// Register creates a single-video-track session, uploads its manifest and binds the
-// exact ProgramInfo bytes that the daemon will deliver to viewers.
-func (a *Aunel) Register(ctx context.Context, publisher *Publisher, width, height int) (string, string, error) {
+// Register 创建直播会话、上传单媒体节目单并绑定唯一的 StreamSeed 媒体引用。
+// 节目单 source 固定为 transport/sessionId/streamId，其中 streamId 为
+// publisher.Program.StreamID() 的 MasterSeed Seed Hash；同一条 StreamSeed 流
+// 承载初始化段与全部完整媒体分片。绑定与归档均为单媒体记录。
+func (a *Aunel) Register(ctx context.Context, publisher *Publisher) (string, string, error) {
 	var reply struct{ SessionID string }
 	if err := a.json(ctx, "POST", "/api/live/sessions", nil, &reply); err != nil {
 		return "", "", err
@@ -123,15 +125,8 @@ func (a *Aunel) Register(ctx context.Context, publisher *Publisher, width, heigh
 		return "", "", fmt.Errorf("Aunel 直播会话 ID 无效")
 	}
 	info := publisher.Program.Info()
-	encoded, err := manifest.Encode(manifest.ProgramManifest{
-		Schema: "bsv8.program-manifest", Version: 1, Kind: "live", Title: info.Name, Description: info.Description,
-		Cover:  manifest.Cover{MediaType: info.CoverMediaType, Data: info.CoverBytes},
-		Source: &manifest.LiveSource{Transport: "streamseed", SessionID: reply.SessionID},
-		Tracks: &manifest.LiveTracks{
-			Video: []manifest.LiveVideo{{ID: "video", Width: width, Height: height}},
-			Audio: []manifest.LiveAudio{}, Subtitles: []manifest.LiveSubtitle{},
-		},
-	})
+	streamID := publisher.Program.StreamID().Hex()
+	encoded, err := encodeSingleMediaManifest(info.Name, info.Description, info.CoverMediaType, info.CoverBytes, reply.SessionID, streamID)
 	if err != nil {
 		return "", "", err
 	}
@@ -143,10 +138,9 @@ func (a *Aunel) Register(ctx context.Context, publisher *Publisher, width, heigh
 	if uploaded.Digest != digest {
 		return "", "", fmt.Errorf("Aunel 返回的节目单摘要不符")
 	}
-	if err := a.json(ctx, "PUT", sessionPath(reply.SessionID, "tracks/video"), struct {
-		StreamID string `json:"streamId"`
-		Program  []byte `json:"programCborBase64"`
-	}{publisher.Program.StreamID().Hex(), publisher.Program.Bytes()}, nil); err != nil {
+	if err := a.json(ctx, "PUT", sessionPath(reply.SessionID, "media"), struct {
+		ProgramCborBase64 string `json:"programCborBase64"`
+	}{base64.StdEncoding.EncodeToString(publisher.Program.Bytes())}, nil); err != nil {
 		return "", "", err
 	}
 	return reply.SessionID, digest, nil
@@ -160,8 +154,8 @@ func (a *Aunel) End(ctx context.Context, sessionID, nodeID, seedHash string) err
 	if err := a.json(ctx, "POST", sessionPath(sessionID, "end"), nil, nil); err != nil {
 		return err
 	}
-	return a.json(ctx, "POST", sessionPath(sessionID, "archive-ready"), map[string][]map[string]string{
-		"tracks": {{"trackId": "video", "endNodeId": nodeID, "endNodeSeedHash": seedHash}},
+	return a.json(ctx, "POST", sessionPath(sessionID, "archive-ready"), map[string]string{
+		"endNodeId": nodeID, "endNodeSeedHash": seedHash,
 	}, nil)
 }
 
