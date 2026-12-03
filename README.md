@@ -33,7 +33,7 @@ CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o km ./cmd/km
 协议 SDK 使用正式 `github.com/bsv8/BitFSProtocol v0.6.0`，
 包含买方本地付款证据 API（`BuyerPoolEvidence.latestBuyerPayment`、`buyer.InspectPool`）。
 网络层使用正式 `github.com/bsv8/bitcoin-libp2p v0.3.2`。
-SSP V1 免费报文仍使用 `/ssp/1.0.0`，使用正式 `github.com/bsv8/SatSubscriptionProtocol v0.4.0`。
+SSP V1 免费报文仍使用 `/ssp/1.0.0`，使用正式 `github.com/bsv8/SatSubscriptionProtocol v0.4.1`。
 这三个依赖均通过远端 module 下载及 go.sum 校验，不使用相邻源码 replace；网关与 CLI 需一起升级。
 
 ## 使用（新模型）
