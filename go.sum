@@ -26,8 +26,8 @@ github.com/bsv8/MasterSeed v1.1.0 h1:ew2FpSdf9cEMpvmAndYEnCd6XwLjiiw9wRxIGjIpwqY
 github.com/bsv8/MasterSeed v1.1.0/go.mod h1:ULMCjerY24hd1aSwb2FXrYrQmjE0xCdbQ1iCbQTIVME=
 github.com/bsv8/MultisigPool/v4 v4.0.0 h1:7r7MjHpo2R/73trH9XYlEg0NIn6nemKzcue3z4TlsZE=
 github.com/bsv8/MultisigPool/v4 v4.0.0/go.mod h1:gFkul5oin8jrYFfg6uTDocYl+6cZQgXYX/KCra0EHeg=
-github.com/bsv8/SatSubscriptionProtocol v0.3.0 h1:oGN0oLVSUjBzRu6VQOCzqrh/qW8IgRdpS5d4fJ7HBls=
-github.com/bsv8/SatSubscriptionProtocol v0.3.0/go.mod h1:l+RorrPP8crMcvfKuzAtsXjKOsycbwDLZhnE/MkU1/4=
+github.com/bsv8/SatSubscriptionProtocol v0.4.0 h1:LxJDXriyLDCS9aIAfOl2UhUMUYISA65pyMS3AIRlrfQ=
+github.com/bsv8/SatSubscriptionProtocol v0.4.0/go.mod h1:l+RorrPP8crMcvfKuzAtsXjKOsycbwDLZhnE/MkU1/4=
 github.com/bsv8/StreamSeed v0.3.0 h1:0l4U8S7SD65rsf8m8z6+Tm5z4iTgXM+c93O9MCLCGTw=
 github.com/bsv8/StreamSeed v0.3.0/go.mod h1:wTMLOCFbLvLtuvjlf7Z+pE55SOjCyyrvkGb2J7lUFCU=
 github.com/bsv8/WebLoom/go v0.6.2 h1:k51WY1vVuM88/Q8z3BwcyoCzGeKGgZMOaZn9J9DCMVk=

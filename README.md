@@ -33,7 +33,8 @@ CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o km ./cmd/km
 协议 SDK 使用正式 `github.com/bsv8/BitFSProtocol v0.6.0`，
 包含买方本地付款证据 API（`BuyerPoolEvidence.latestBuyerPayment`、`buyer.InspectPool`）。
 网络层使用正式 `github.com/bsv8/bitcoin-libp2p v0.3.2`。
-两者均通过远端 module 下载及 go.sum 校验，不使用相邻 SDK replace；构建不要求相邻 SDK 源码。
+SSP V1 免费报文仍使用 `/ssp/1.0.0`，使用正式 `github.com/bsv8/SatSubscriptionProtocol v0.4.0`。
+这三个依赖均通过远端 module 下载及 go.sum 校验，不使用相邻源码 replace；网关与 CLI 需一起升级。
 
 ## 使用（新模型）
 
@@ -80,7 +81,7 @@ km get <seedhashhex> [--api URL]  # 提交任务并显示进度；断开只停�
 
 manager 无持久化、恢复、交易审批或冲突取证。实例销毁丢弃冻结及本地找零，不读旧 manager 文件或 unresolved 日志重建资金；跨重启 WoC 延迟风险已明确接受。业务台账仍记录自身交易结果，不作为 manager 补偿账本。
 
-正式依赖精确锁定已发布的 Go 根 module `github.com/bsv8/keymaster.cc-utxo-manager v0.7.0`，使用可用 P2PKH UTXO 注入接口，无组件本地替换。构建与业务 E2E 验收分别报告。
+正式依赖精确锁定已发布的 Go 根 module `github.com/bsv8/keymaster.cc-utxo-manager v0.7.0`，使用可用 P2PKH UTXO 注入接口。构建与业务 E2E 验收分别报告。
 
 systemd 部署模板与凭据流程见 `deploy/README.md`；运维注意事项见
 `BSV8_Engineering/docs/keymaster.cc-cli/运维与部署.md`。

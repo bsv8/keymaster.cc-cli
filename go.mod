@@ -11,7 +11,7 @@ require (
 	github.com/bsv8/KeymasterAPIProtocol v0.1.8
 	github.com/bsv8/KeymasterMarketProtocol v0.1.1
 	github.com/bsv8/MasterSeed v1.1.0
-	github.com/bsv8/SatSubscriptionProtocol v0.3.0
+	github.com/bsv8/SatSubscriptionProtocol v0.4.0
 	github.com/bsv8/StreamSeed v0.3.0
 	github.com/bsv8/bitcoin-libp2p v0.3.2
 	github.com/bsv8/keymaster.cc-download-scheduler v0.4.0

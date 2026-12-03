@@ -35,7 +35,7 @@ const ProtocolID protocol.ID = "/ssp/1.0.0"
 type Options struct {
 	// Gateway is the supplier multiaddr including /p2p/<peer id>.
 	Gateway string
-	// Signer authenticates the libp2p connection (the payer identity).
+	// Signer authenticates the libp2p connection (the client identity).
 	Signer signer.Signer
 	// MaxWireBytes overrides the 1 MiB wire limit.
 	MaxWireBytes int
@@ -43,9 +43,8 @@ type Options struct {
 
 // Result is one successful or rejected SSP action.
 type Result struct {
-	Success       bool
-	ChargedAmount string
-	ErrorCode     string
+	Success   bool
+	ErrorCode string
 }
 
 // Client is one long-lived SSP stream.
@@ -239,7 +238,7 @@ func (c *Client) readLoop() {
 			pending := c.pending[response.RequestID]
 			c.mu.Unlock()
 			if pending != nil {
-				pending <- Result{Success: response.Success, ChargedAmount: response.ChargedAmount.String(), ErrorCode: response.ErrorCode}
+				pending <- Result{Success: response.Success, ErrorCode: response.ErrorCode}
 			}
 		case sspprotocol.PublishKind:
 			publish, err := client.ParsePublish(frame)
