@@ -13,6 +13,7 @@ import { OverviewApps } from './overviewApps.jsx';
 import { GlobalApproval } from './approvalCenter.jsx';
 import { MarketPage, AppDetailPage } from './appMarket.jsx';
 import { MarketSettingsPage } from './marketSettings.jsx';
+import { ArbitrationSettings } from './arbitrationSettings.jsx';
 import { DomainSettings } from './domainSettings.jsx';
 import { PluginDiagnosticsPage } from './pluginDiagnostics.jsx';
 
@@ -398,7 +399,8 @@ function SettingsPage() {
           <label>{t('退避基线 ms')}<input type="number" value={s.server.collector?.retryBaseMs ?? 30000} onChange={(e) => setCollector({ retryBaseMs: Number(e.target.value) })} /></label>
           <label>{t('退避上限 ms')}<input type="number" value={s.server.collector?.retryCapMs ?? 3600000} onChange={(e) => setCollector({ retryCapMs: Number(e.target.value) })} /></label>
         </div>
-        <h3>{t('仲裁公钥（每行一个，可空）')}</h3>
+        <ArbitrationSettings key={s.revision} />
+        <h3>{t('额外接受的仲裁公钥（每行一个，可空）')}</h3>
         <textarea rows={3} value={(s.server.arbiterPublicKeys || []).join('\n')} onChange={(e) => setServer({ arbiterPublicKeys: e.target.value.split('\n').map((x) => x.trim()).filter(Boolean) })} className="mono" />
         <div className="row" style={{ marginTop: 12 }}>
           <button type="submit">{t('保存设置')}</button>

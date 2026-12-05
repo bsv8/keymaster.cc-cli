@@ -17,8 +17,8 @@ type runtimeServices struct {
 	ArbitrationServices []arbitration.Endpoint
 }
 
-const defaultArbiterPublicKey = "036258d4f23285e868cd91ad0a84c7ec4d798dc6e3965e3f7575d9c0dca4fcac"
-const defaultArbiterPeer = "16Uiu2HAmKGtsKHXsLAdaneryb5r7L6G6Adg8QctE9yK3GGycbNB"
+const defaultArbiterPublicKey = "036258d4f23285e868cd91ad0a84c7ec4d798dc6e3965e3f75755d9c0dca4fc4ac"
+const defaultArbiterPeer = "16Uiu2HAmKGtsKHXsLAdaneryb5r7L6G6Adg8QctE9yKx3GGycbNB"
 
 func resolveServices(info appconfig.Info, settings appconfig.Settings) (runtimeServices, error) {
 	if info.BsvNetwork != "main" && info.BsvNetwork != "test" {

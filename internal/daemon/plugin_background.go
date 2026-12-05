@@ -15,6 +15,27 @@ func (d *Daemon) backgroundAPIPlugin() webloom.Plugin {
 			res, perr := d.opSettingsGet(ctx)
 			return res, nil, perr
 		},
+		kmapi.MethodSettingsArbitrationList: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			services, problem := d.arbitrationSettingsEndpoints()
+			if problem != nil {
+				return nil, nil, problem
+			}
+			result := kmapi.ArbitrationServicesView{Services: make([]kmapi.ArbitrationService, 0, len(services))}
+			for _, endpoint := range services {
+				result.Services = append(result.Services, kmapi.ArbitrationService{
+					Name: &endpoint.Name, PublicKeyHex: &endpoint.PublicKeyHex, Address: &endpoint.Address,
+				})
+			}
+			return result, nil, nil
+		},
+		kmapi.MethodSettingsArbitrationTest: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			var p kmapi.ArbitrationTestRequest
+			if err := decodeStrict(params, &p); err != nil || p.PublicKeyHex == "" || p.Address == "" {
+				return nil, nil, errDetail(kmapi.ErrBadRequest, "需指定仲裁服务公钥和地址")
+			}
+			result, problem := d.testArbitrationService(ctx, p)
+			return result, nil, problem
+		},
 		kmapi.MethodSettingsUpdate: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
 			var p kmapi.SettingsUpdate
 			if err := decodeStrict(params, &p); err != nil {

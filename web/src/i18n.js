@@ -4,6 +4,13 @@ let lang = 'zh';
 
 const D = {
 en: {
+'仲裁服务': 'Arbitration services',
+'尚未配置仲裁服务。': 'No arbitration services configured.',
+'测试仲裁服务': 'Test arbitration service',
+'测试中…': 'Testing…',
+'连接正常，费率已验证。基础费 {base} 聪 + 每条 {perItem} 聪。': 'Connected. Fees verified. Base fee {base} sat + {perItem} sat per item.',
+'仲裁服务测试失败。{error}': 'Arbitration service test failed. {error}',
+'额外接受的仲裁公钥（每行一个，可空）': 'Additional accepted arbiter public keys (one per line, optional)',
 '外观': 'Appearance',
 '模板色': 'Color template',
 '橘黄': 'Amber',
@@ -150,7 +157,6 @@ en: {
 '周期提交间隔 ms': 'Submit interval ms',
 '退避基线 ms': 'Retry base ms',
 '退避上限 ms': 'Retry cap ms',
-'仲裁公钥（每行一个，可空）': 'Arbiter public keys (one per line, optional)',
 '保存设置': 'Save settings',
 '恢复出厂': 'Factory reset',
 '已保存（revision {rev}）。端口修改需重启后台生效。': 'Saved (revision {rev}). Port changes need a backend restart.',
@@ -274,6 +280,13 @@ en: {
 '重试': 'Retry',
 },
 ja: {
+'仲裁服务': '仲裁サービス',
+'尚未配置仲裁服务。': '仲裁サービスが設定されていません。',
+'测试仲裁服务': '仲裁サービスをテスト',
+'测试中…': 'テスト中…',
+'连接正常，费率已验证。基础费 {base} 聪 + 每条 {perItem} 聪。': '接続と料金を確認しました。基本料金 {base} sat + 1件あたり {perItem} sat。',
+'仲裁服务测试失败。{error}': '仲裁サービスのテストに失敗しました。{error}',
+'额外接受的仲裁公钥（每行一个，可空）': '追加で受け入れる仲裁者の公開鍵（1行に1件、任意）',
 '外观': '外観',
 '模板色': 'テーマカラー',
 '橘黄': 'アンバー',
@@ -420,7 +433,6 @@ ja: {
 '周期提交间隔 ms': '定期送信間隔 ms',
 '退避基线 ms': 'バックオフ基準 ms',
 '退避上限 ms': 'バックオフ上限 ms',
-'仲裁公钥（每行一个，可空）': '仲裁公開鍵（1行1件、空可）',
 '保存设置': '設定保存',
 '恢复出厂': '出荷時設定',
 '已保存（revision {rev}）。端口修改需重启后台生效。': '保存しました（revision {rev}）。ポート変更は再起動で反映。',

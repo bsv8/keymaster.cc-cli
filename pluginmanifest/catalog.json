@@ -26,6 +26,8 @@
     "unitId": "background.daemon",
     "methods": [
       "settings.get",
+      "settings.arbitration.list",
+      "settings.arbitration.test",
       "settings.update",
       "settings.reset",
       "events.subscribe",
