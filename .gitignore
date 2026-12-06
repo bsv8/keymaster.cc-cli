@@ -36,3 +36,6 @@ go.work.sum
 
 # km web frontend
 node_modules/
+# vite build output (embedded at Go build time; build web before Go)
+web/dist/*
+!web/dist/.gitkeep
