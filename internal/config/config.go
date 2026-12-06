@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/bsv8/keymaster.cc-bitfs/arbitration"
+	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 	"github.com/bsv8/keymaster.cc-cli/internal/wallet"
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 )
@@ -26,16 +27,12 @@ const Version = 1
 
 // Default supplier identity (bsv8 gateway); the address differs per network.
 const (
-	DefaultSupplierID           = "bsv8"
-	DefaultSupplierName         = "bsv8"
-	DefaultSupplierPublicKeyHex = "031e6690e2c12ef4f7b96204d6c96652625f7f300606f01f17f7b089c076425918"
+	DefaultSupplierID   = "bsv8"
+	DefaultSupplierName = "bsv8"
 )
 
 // Default supplier gateway addresses from keymaster.cc.
-const (
-	DefaultSupplierMainnet = "/dns/us-gateway.bsv8.com/tcp/443/tls/ws/p2p/16Uiu2HAmEhfHraPUP1YrYQFy6M8TTbtCZq6A7BGcXi77ZwCS5jxj"
-	DefaultSupplierTestnet = "/dns/ustest-gateway.bsv8.com/tcp/443/tls/ws/p2p/16Uiu2HAmEhfHraPUP1YrYQFy6M8TTbtCZq6A7BGcXi77ZwCS5jxj"
-)
+const ()
 
 // Price defaults per network (sats). The server default applies to files
 // without an individual price; seed and full block use the same value.
@@ -291,8 +288,8 @@ func InitWithKey(path string, network Network, password string, privateKey []byt
 			SatSuppliers: []Supplier{{
 				ID:           DefaultSupplierID,
 				Name:         DefaultSupplierName,
-				PublicKeyHex: DefaultSupplierPublicKeyHex,
-				Multiaddrs:   []string{defaultSupplierAddress(network)},
+				PublicKeyHex: builtinSupplier(network).PublicKeyHex,
+				Multiaddrs:   builtinSupplier(network).Multiaddrs,
 				Enabled:      true,
 			}},
 		},
@@ -453,11 +450,8 @@ func ClientUnresolvedDir(configPath string) string {
 	return filepath.Join(filepath.Dir(configPath), "client", "unresolved")
 }
 
-func defaultSupplierAddress(network Network) string {
-	if network == NetworkMain {
-		return DefaultSupplierMainnet
-	}
-	return DefaultSupplierTestnet
+func builtinSupplier(network Network) servicecatalog.Supplier {
+	return servicecatalog.Builtin(string(network)).SatSupplier
 }
 
 func randomToken() (string, error) {

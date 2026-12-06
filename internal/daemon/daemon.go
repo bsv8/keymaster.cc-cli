@@ -527,6 +527,7 @@ func (d *Daemon) Unlock(password string) error {
 	}
 	// Commit state under lock, snapshot resume list, then release before
 	// starting background abilities.
+	directoryURL, directoryErr := marketDirectoryForNetwork(info.BsvNetwork)
 	var resume []string
 	d.mu.Lock()
 	// Another unlock may have won while we were doing KDF.
@@ -546,6 +547,7 @@ func (d *Daemon) Unlock(password string) error {
 	d.fundingWallet = funding
 	d.releaseFunding = releaseFunding
 	d.publicKey = result.PublicKeyHex
+	d.market.SetBuiltInDirectory(directoryURL, directoryErr)
 	d.state = StateUnlocked
 	if d.tasks != nil {
 		d.tasks.mu.Lock()

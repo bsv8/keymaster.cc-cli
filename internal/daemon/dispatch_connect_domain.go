@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 	"io"
 	"log"
 	"net/http"
@@ -89,22 +90,18 @@ func validDomainProfileItem(item domainProfileResult, input string, suffixes []s
 		(p.Header == nil || seedHashPattern.MatchString(p.Header.SeedHashHex))
 }
 
-func configuredDomainServer(servers []appconfig.DomainServer, network, id, suffix string) appconfig.DomainServer {
+func configuredDomainServer(servers []appconfig.DomainServer, network, id, suffix string) (appconfig.DomainServer, error) {
 	if (id == "" || id == appconfig.BuiltinDomainID) && (suffix == "" || suffix == appconfig.BuiltinDomainID) {
-		envKey := "KEYMASTER_DOMAIN_MAIN_URL"
-		if network == "test" {
-			envKey = "KEYMASTER_DOMAIN_TEST_URL"
-		}
-		origin, _ := appconfig.DomainServiceOrigin(os.Getenv(envKey))
-		return appconfig.DomainServer{ID: appconfig.BuiltinDomainID, BaseURL: origin, Suffixes: []string{appconfig.BuiltinDomainID}}
+		origin, err := servicecatalog.BaseURL(network, "domain")
+		return appconfig.DomainServer{ID: appconfig.BuiltinDomainID, BaseURL: origin, Suffixes: []string{appconfig.BuiltinDomainID}}, err
 	}
 	for _, server := range servers {
 		if server.Network == network && (id == "" || server.ID == id) &&
 			(suffix == "" || slices.Contains(server.Suffixes, suffix)) {
-			return server
+			return server, nil
 		}
 	}
-	return appconfig.DomainServer{}
+	return appconfig.DomainServer{}, nil
 }
 
 func readDomainSuffixes(ctx context.Context, origin, network string) ([]string, *kmapi.ErrorDetail) {
@@ -248,7 +245,10 @@ func (d *Daemon) opConnectDomain(ctx context.Context, network, method string, pa
 	if err != nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, "无法读取域名服务配置")
 	}
-	server := configuredDomainServer(settings.DomainServers, network, id, suffix)
+	server, err := configuredDomainServer(settings.DomainServers, network, id, suffix)
+	if err != nil {
+		return nil, nil, errDetail("domain_service_not_configured", err.Error())
+	}
 	if server.BaseURL == "" {
 		return nil, nil, errDetail("domain_service_not_configured", "当前网络未配置指定的域名服务")
 	}

@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/bsv8/keymaster.cc-cli/apppublication"
-	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/bsv8/keymaster.cc-cli/apppublication"
+	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 )
 
 // SeedVerification 是 Files 验证（部署安装）返回的已验证结果。
@@ -46,9 +48,15 @@ type inflightSync struct {
 	err    error
 }
 
+type builtinDirectory struct {
+	url string
+	err error
+}
+
 // Manager 串行化所有状态变更：市场拉取在队列外按市场独立进行，提交、
 // 记账与移除经 opMu 依次执行。后台任务绑定 daemon 生命周期 ctx。
 type Manager struct {
+	builtin    atomic.Pointer[builtinDirectory]
 	deps       Deps
 	store      *store
 	ctx        context.Context
@@ -177,7 +185,11 @@ func (m *Manager) SyncMarket(ctx context.Context, marketID string) error {
 				m.inflightMu.Unlock()
 			}()
 			// 市场拉取在命令队列之外：请求挂起时不阻塞手工命令与其他市场。
-			entries, fetchErr := m.deps.FetchMarket(taskCtx, m.directoryURL(*config))
+			var entries []connect.DirectoryEntry
+			directoryURL, fetchErr := m.resolveDirectory(*config)
+			if fetchErr == nil {
+				entries, fetchErr = m.deps.FetchMarket(taskCtx, directoryURL)
+			}
 			m.opMu.Lock()
 			defer m.opMu.Unlock()
 			// 市场在拉取期间被移除：迟到结果直接丢弃，不写任何状态。
@@ -375,16 +387,27 @@ func (m *Manager) settleLocked() error {
 	})
 }
 
-// directoryURL resolves the built-in address at runtime. A persisted dev address
-// from older runs has no effect on the next daemon.
-func (m *Manager) directoryURL(config MarketConfig) string {
+// SetBuiltInDirectory publishes the address selected for the unlocked wallet.
+func (m *Manager) SetBuiltInDirectory(url string, err error) {
+	m.builtin.Store(&builtinDirectory{url: url, err: err})
+}
+
+func (m *Manager) resolveDirectory(config MarketConfig) (string, error) {
 	if !config.BuiltIn {
-		return config.DirectoryURL
+		return config.DirectoryURL, nil
+	}
+	if selected := m.builtin.Load(); selected != nil {
+		return selected.url, selected.err
 	}
 	if m.deps.BuiltInDirectoryURL != "" {
-		return m.deps.BuiltInDirectoryURL
+		return m.deps.BuiltInDirectoryURL, nil
 	}
-	return DefaultMarketDirectoryURL
+	return DefaultMarketDirectoryURL, nil
+}
+
+func (m *Manager) directoryURL(config MarketConfig) string {
+	value, _ := m.resolveDirectory(config)
+	return value
 }
 
 // Configure 登记一个第三方市场：名称与完整目录 URL 必填，同一完整目录

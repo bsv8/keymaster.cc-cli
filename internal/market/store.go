@@ -10,13 +10,15 @@ package market
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/bsv8/keymaster.cc-cli/apppublication"
-	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 	"os"
 	"path/filepath"
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/bsv8/keymaster.cc-cli/apppublication"
+	"github.com/bsv8/keymaster.cc-cli/internal/connect"
+	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 )
 
 // 手工项验证与同步状态；与 Web 侧三态模型一致。
@@ -96,12 +98,12 @@ type marketFile struct {
 const DefaultMarketID = "market-default"
 
 // DefaultMarketDirectoryURL 是内置市场的生产完整目录 URL。
-const DefaultMarketDirectoryURL = "https://market.bsv8.com/v1/apps"
+var DefaultMarketDirectoryURL = servicecatalog.Builtin("main").Market.BaseURL + "/v1/apps"
 
 func emptyMarketFile() marketFile {
 	return marketFile{
 		Version: 1,
-		Markets: []MarketConfig{{ID: DefaultMarketID, Name: "内置市场", DirectoryURL: DefaultMarketDirectoryURL, BuiltIn: true}},
+		Markets: []MarketConfig{{ID: DefaultMarketID, Name: "内置市场", BuiltIn: true}},
 		Applied: map[string]map[string]connect.DirectoryEntry{},
 		Pending: map[string]ManualItem{},
 		Sync:    map[string]syncRecord{},
@@ -207,7 +209,7 @@ func (s *store) load() error {
 }
 
 // validateMarkets 校验市场配置：恰一个内置市场、ID 唯一且格式受限、
-// 名称与完整目录 URL 非空合法。
+// 名称非空，第三方市场须有合法的完整目录 URL。
 func validateMarkets(markets []MarketConfig) error {
 	if len(markets) == 0 {
 		return fmt.Errorf("market list empty")
@@ -225,8 +227,10 @@ func validateMarkets(markets []MarketConfig) error {
 		if market.Name == "" {
 			return fmt.Errorf("market name required")
 		}
-		if _, err := CanonicalDirectoryURL(market.DirectoryURL); err != nil {
-			return fmt.Errorf("market directory URL invalid")
+		if !market.BuiltIn {
+			if _, err := CanonicalDirectoryURL(market.DirectoryURL); err != nil {
+				return fmt.Errorf("market directory URL invalid")
+			}
 		}
 	}
 	if builtin != 1 {

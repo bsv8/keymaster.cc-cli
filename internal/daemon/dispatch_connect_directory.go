@@ -2,21 +2,11 @@ package daemon
 
 import (
 	"context"
-	"os"
-	"strings"
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/keymaster.cc-cli/apppublication"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 )
-
-func getenv(k string) string { return strings.TrimSpace(os.Getenv(k)) }
-func (d *Daemon) directoryMarketURL() string {
-	if url := getenv("KEYMASTER_MARKET_URL"); url != "" {
-		return url
-	}
-	return "https://market.bsv8.com"
-}
 
 // opConnectDirectoryList 只读本地已归属数据；不发请求、不触发市场刷新。
 // 市场同步由后台首次同步与 /settings/market 手动刷新负责。

@@ -29,6 +29,7 @@ import (
 	"sync"
 
 	"github.com/bsv8/keymaster.cc-bitfs/arbitration"
+	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 )
 
 const (
@@ -153,11 +154,8 @@ type Settings struct {
 
 // Default supplier identity (bsv8 gateway); address differs per network.
 const (
-	DefaultSupplierID           = "bsv8"
-	DefaultSupplierName         = "bsv8"
-	DefaultSupplierPublicKeyHex = "031e6690e2c12ef4f7b96204d6c96652625f7f300606f01f17f7b089c076425918"
-	DefaultSupplierMainnet      = "/dns/us-gateway.bsv8.com/tcp/443/tls/ws/p2p/16Uiu2HAmEhfHraPUP1YrYQFy6M8TTbtCZq6A7BGcXi77ZwCS5jxj"
-	DefaultSupplierTestnet      = "/dns/ustest-gateway.bsv8.com/tcp/443/tls/ws/p2p/16Uiu2HAmEhfHraPUP1YrYQFy6M8TTbtCZq6A7BGcXi77ZwCS5jxj"
+	DefaultSupplierID   = "bsv8"
+	DefaultSupplierName = "bsv8"
 )
 
 var defaultPrices = map[string]string{"main": "10000", "test": "100"}
@@ -170,11 +168,8 @@ func DefaultPrices(network string) string {
 	return "100"
 }
 
-func defaultSupplierAddress(network string) string {
-	if network == "main" {
-		return DefaultSupplierMainnet
-	}
-	return DefaultSupplierTestnet
+func builtinSupplier(network string) servicecatalog.Supplier {
+	return servicecatalog.Builtin(network).SatSupplier
 }
 
 // NewRootID generates a stable random root ID.
@@ -442,8 +437,8 @@ func defaultsSettings(network string) *Settings {
 			SatSuppliers: []Supplier{{
 				ID:           DefaultSupplierID,
 				Name:         DefaultSupplierName,
-				PublicKeyHex: DefaultSupplierPublicKeyHex,
-				Multiaddrs:   []string{defaultSupplierAddress(network)},
+				PublicKeyHex: builtinSupplier(network).PublicKeyHex,
+				Multiaddrs:   builtinSupplier(network).Multiaddrs,
 				Enabled:      true,
 			}},
 		},
@@ -604,8 +599,8 @@ func applySettingsDefaults(st *Settings, network string) {
 	if len(st.Services.SatSuppliers) == 0 {
 		st.Services.SatSuppliers = []Supplier{{
 			ID: DefaultSupplierID, Name: DefaultSupplierName,
-			PublicKeyHex: DefaultSupplierPublicKeyHex,
-			Multiaddrs:   []string{defaultSupplierAddress(network)},
+			PublicKeyHex: builtinSupplier(network).PublicKeyHex,
+			Multiaddrs:   builtinSupplier(network).Multiaddrs,
 			Enabled:      true,
 		}}
 	}

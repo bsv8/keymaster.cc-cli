@@ -1,0 +1,46 @@
+{
+  "main": {
+    "market": {
+      "baseUrl": "https://market.bsv8.com"
+    },
+    "satSupplier": {
+      "name": "bsv8",
+      "publicKeyHex": "031e6690e2c12ef4f7b96204d6c96652625f7f300606f01f17f7b089c076425918",
+      "multiaddrs": [
+        "/dns/us-gateway.bsv8.com/tcp/443/tls/ws/p2p/16Uiu2HAmEhfHraPUP1YrYQFy6M8TTbtCZq6A7BGcXi77ZwCS5jxj"
+      ]
+    },
+    "arbitrationServices": [
+      {
+        "name": "BSV8 主网仲裁",
+        "publicKeyHex": "036258d4f23285e868cd91ad0a84c7ec4d798dc6e3965e3f75755d9c0dca4fc4ac",
+        "address": "/dns4/arbitration.bsv8.com/tcp/443/tls/ws/p2p/16Uiu2HAmKGtsKHXsLAdaneryb5r7L6G6Adg8QctE9yKx3GGycbNB"
+      }
+    ],
+    "domain": {
+      "baseUrl": "https://name.bsv8.com"
+    }
+  },
+  "test": {
+    "market": {
+      "baseUrl": "https://market-test.bsv8.com"
+    },
+    "satSupplier": {
+      "name": "bsv8",
+      "publicKeyHex": "031e6690e2c12ef4f7b96204d6c96652625f7f300606f01f17f7b089c076425918",
+      "multiaddrs": [
+        "/dns/ustest-gateway.bsv8.com/tcp/443/tls/ws/p2p/16Uiu2HAmEhfHraPUP1YrYQFy6M8TTbtCZq6A7BGcXi77ZwCS5jxj"
+      ]
+    },
+    "arbitrationServices": [
+      {
+        "name": "BSV8 测试网仲裁",
+        "publicKeyHex": "036258d4f23285e868cd91ad0a84c7ec4d798dc6e3965e3f75755d9c0dca4fc4ac",
+        "address": "/dns4/arbitration-test.bsv8.com/tcp/443/tls/ws/p2p/16Uiu2HAmKGtsKHXsLAdaneryb5r7L6G6Adg8QctE9yKx3GGycbNB"
+      }
+    ],
+    "domain": {
+      "baseUrl": "https://name-test.bsv8.com"
+    }
+  }
+}

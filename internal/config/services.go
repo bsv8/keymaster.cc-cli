@@ -1,69 +1,35 @@
 package config
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 
-	"github.com/bsv8/keymaster.cc-bitfs/arbitration"
+	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 )
-
-const defaultArbiterPublicKey = "036258d4f23285e868cd91ad0a84c7ec4d798dc6e3965e3f75755d9c0dca4fc4ac"
-const defaultArbiterPeer = "16Uiu2HAmKGtsKHXsLAdaneryb5r7L6G6Adg8QctE9yKx3GGycbNB"
 
 // RuntimeServices resolves code-owned main/test defaults plus explicit custom
 // entries. Dev overrides are process-local, never saved into config.json.
 // Dev is a deployment mode, not a wallet network.
 func (c *Config) RuntimeServices() (Services, error) {
-	if !c.BsvNetwork.Valid() {
-		return Services{}, fmt.Errorf("服务目录需要明确的钱包网络")
+	gateway, err := servicecatalog.SatSupplier(string(c.BsvNetwork))
+	if err != nil {
+		return Services{}, err
 	}
-	domain, name := "arbitration.bsv8.com", "BSV8 主网仲裁"
-	if c.BsvNetwork == NetworkTest {
-		domain, name = "arbitration-test.bsv8.com", "BSV8 测试网仲裁"
+	endpoints, replaced, err := servicecatalog.Arbitration(string(c.BsvNetwork))
+	if err != nil {
+		return Services{}, err
 	}
 	services := Services{
-		SatSuppliers: []Supplier{{ID: DefaultSupplierID, Name: DefaultSupplierName, PublicKeyHex: DefaultSupplierPublicKeyHex,
-			Multiaddrs: []string{defaultSupplierAddress(c.BsvNetwork)}, Enabled: true}},
-		ArbitrationServices: []arbitration.Endpoint{{Name: name, PublicKeyHex: defaultArbiterPublicKey,
-			Address: "/dns4/" + domain + "/tcp/443/tls/ws/p2p/" + defaultArbiterPeer}},
+		SatSuppliers: []Supplier{{ID: DefaultSupplierID, Name: gateway.Name,
+			PublicKeyHex: gateway.PublicKeyHex, Multiaddrs: gateway.Multiaddrs, Enabled: true}},
+		ArbitrationServices: endpoints,
 	}
 	for _, supplier := range c.Services.SatSuppliers {
 		if supplier.ID != DefaultSupplierID {
 			services.SatSuppliers = append(services.SatSuppliers, supplier)
 		}
 	}
-	services.ArbitrationServices = append(services.ArbitrationServices, c.Services.ArbitrationServices...)
-	if os.Getenv("KEYMASTER_ENV") == "dev" {
-		if raw, ok := os.LookupEnv("KEYMASTER_DEV_ARBITRATION_SERVICES"); ok {
-			var endpoints []arbitration.Endpoint
-			if err := json.Unmarshal([]byte(raw), &endpoints); err != nil || endpoints == nil {
-				return Services{}, fmt.Errorf("KEYMASTER_DEV_ARBITRATION_SERVICES 必须是 JSON 数组")
-			}
-			services.ArbitrationServices = endpoints
-		}
-		if raw, ok := os.LookupEnv("KEYMASTER_DEV_SAT_SUPPLIER"); ok {
-			var value struct {
-				Name         string   `json:"name"`
-				PublicKeyHex string   `json:"publicKeyHex"`
-				Multiaddrs   []string `json:"multiaddrs"`
-			}
-			if err := json.Unmarshal([]byte(raw), &value); err != nil {
-				return Services{}, fmt.Errorf("KEYMASTER_DEV_SAT_SUPPLIER: %w", err)
-			}
-			if value.Name == "" {
-				value.Name = "dev 网关"
-			}
-			if len(value.Multiaddrs) == 0 {
-				return Services{}, fmt.Errorf("dev 网关需要非空 multiaddrs")
-			}
-			for _, address := range value.Multiaddrs {
-				if _, err := (arbitration.Endpoint{PublicKeyHex: value.PublicKeyHex, Address: address}).AddressInfo(); err != nil {
-					return Services{}, fmt.Errorf("dev 网关: %w", err)
-				}
-			}
-			services.SatSuppliers[0] = Supplier{ID: DefaultSupplierID, Name: value.Name, PublicKeyHex: value.PublicKeyHex, Multiaddrs: value.Multiaddrs, Enabled: true}
-		}
+	if !replaced {
+		services.ArbitrationServices = append(services.ArbitrationServices, c.Services.ArbitrationServices...)
 	}
 	keys := map[string]bool{}
 	for _, endpoint := range services.ArbitrationServices {
