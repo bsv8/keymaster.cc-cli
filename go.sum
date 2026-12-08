@@ -20,6 +20,8 @@ github.com/bsv8/KeyHold/go/v2 v2.1.0 h1:jXWOFfz6vBUBFcYs/cr/LdvbgSzibccBkvm9my3B
 github.com/bsv8/KeyHold/go/v2 v2.1.0/go.mod h1:OZLWScchU7HuTAesjurR5j5buSOezhZX9NAUS68ZaYs=
 github.com/bsv8/KeymasterAPIProtocol v0.1.8 h1:1n2PgpQfmOFi0y3U8k7gdxtMrkJN32y8DF9uU9ZrNcM=
 github.com/bsv8/KeymasterAPIProtocol v0.1.8/go.mod h1:U4+GXS/iLJ57/Wl6PCuVGyhUSW5zIEotJO+a7ajzJas=
+github.com/bsv8/KeymasterAPIProtocol v0.1.9 h1:vBA1X/LJPuUlCO1FCt+uQsfrA4Gx5VolyZlVsx5Q0eo=
+github.com/bsv8/KeymasterAPIProtocol v0.1.9/go.mod h1:U4+GXS/iLJ57/Wl6PCuVGyhUSW5zIEotJO+a7ajzJas=
 github.com/bsv8/KeymasterMarketProtocol v0.1.1 h1:MT568VVTGFyotA0FV/Su5fytoIdzAT6NTVEJOhL3bH8=
 github.com/bsv8/KeymasterMarketProtocol v0.1.1/go.mod h1:ahUN+OUji6nPcToFuw8BfZv7N1jAwhYa/djzfFTZmAA=
 github.com/bsv8/MasterSeed v1.1.0 h1:ew2FpSdf9cEMpvmAndYEnCd6XwLjiiw9wRxIGjIpwqY=

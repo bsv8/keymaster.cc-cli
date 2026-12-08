@@ -8,7 +8,7 @@ require (
 	github.com/bsv8/BitFSProtocol v0.6.0
 	github.com/bsv8/ChannelProtocol v0.6.0
 	github.com/bsv8/KeyHold/go/v2 v2.1.0
-	github.com/bsv8/KeymasterAPIProtocol v0.1.8
+	github.com/bsv8/KeymasterAPIProtocol v0.1.9
 	github.com/bsv8/KeymasterMarketProtocol v0.1.1
 	github.com/bsv8/MasterSeed v1.1.0
 	github.com/bsv8/SatSubscriptionProtocol v0.4.1
