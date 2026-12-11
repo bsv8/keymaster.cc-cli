@@ -39,7 +39,7 @@ function ArbitrationServiceRow({ endpoint }) {
     </div>
     <p className="mono" style={{ overflowWrap: 'anywhere' }}>{endpoint.publicKeyHex}</p>
     <p className="mono" style={{ overflowWrap: 'anywhere' }}>{endpoint.address}</p>
-    {info && <p role="status">{t('连接正常，费率已验证。基础费 {base} 聪 + 每条 {perItem} 聪。', { base: info.baseSat, perItem: info.perItemSat })}</p>}
+    {info?.connected && <p role="status">{t('连接正常，仲裁服务可访问。')}</p>}
     {error && <p role="alert" className="error">{t('仲裁服务测试失败。{error}', { error })}</p>}
   </div>;
 }

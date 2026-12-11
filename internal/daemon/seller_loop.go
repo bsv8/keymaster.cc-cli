@@ -210,7 +210,6 @@ func (d *Daemon) runSellerLoop(ctx context.Context) {
 		return
 	}
 	defer sellerHost.Close()
-	arbitrationClient := &arbitration.Client{Host: sellerHost, Endpoints: services.ArbitrationServices}
 	publicKey := localSigner.PublicKey()
 	sellerID := hex.EncodeToString(publicKey)
 	admission := bitfs.OpenAdmission()
@@ -277,10 +276,8 @@ func (d *Daemon) runSellerLoop(ctx context.Context) {
 			Catalog: bitfsCatalog{chosenCat}, Pricing: chosenPricing, RootID: chosenRootID,
 			MaxBlocksPerBatch: settings.Server.MaxBlocksPerBatch,
 			Arbiters:          arbiters,
-			Arbitration: func(ctx context.Context, key []byte) (seller.ArbitrationFee, error) {
-				_, info, err := arbitrationClient.Select(ctx, [][]byte{key})
-				return seller.ArbitrationFee{BaseSat: info.BaseSat, PerItemSat: info.PerItemSat}, err
-			},
+			Arbitration:       &arbitration.Client{Endpoints: services.ArbitrationServices},
+
 			SubmitClose: func(ctx context.Context, input seller.CloseSubmission) error {
 				return submitBitfsSaleClose(ctx, sellerWallet, input)
 			},

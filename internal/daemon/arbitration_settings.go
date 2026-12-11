@@ -20,36 +20,33 @@ func (d *Daemon) arbitrationSettingsEndpoints() ([]arbitration.Endpoint, *kmapi.
 	return services.ArbitrationServices, nil
 }
 
-func (d *Daemon) testArbitrationService(ctx context.Context, request kmapi.ArbitrationTestRequest) (kmapi.ArbitrationFeeInfo, *kmapi.ErrorDetail) {
+func (d *Daemon) testArbitrationService(ctx context.Context, request kmapi.ArbitrationTestRequest) (kmapi.ArbitrationConnectionStatus, *kmapi.ErrorDetail) {
 	if problem := d.needUnlocked(); problem != nil {
-		return kmapi.ArbitrationFeeInfo{}, problem
+		return kmapi.ArbitrationConnectionStatus{}, problem
 	}
 	endpoints, problem := d.arbitrationSettingsEndpoints()
 	if problem != nil {
-		return kmapi.ArbitrationFeeInfo{}, problem
+		return kmapi.ArbitrationConnectionStatus{}, problem
 	}
 	for _, endpoint := range endpoints {
 		if endpoint.PublicKeyHex == request.PublicKeyHex && endpoint.Address == request.Address {
-			return queryArbitrationFee(ctx, endpoint)
+			return checkArbitrationConnection(ctx, endpoint)
 		}
 	}
-	return kmapi.ArbitrationFeeInfo{}, errDetail(kmapi.ErrNotFound, "当前钱包未配置此仲裁服务")
+	return kmapi.ArbitrationConnectionStatus{}, errDetail(kmapi.ErrNotFound, "当前钱包未配置此仲裁服务")
 }
 
-func queryArbitrationFee(ctx context.Context, endpoint arbitration.Endpoint) (kmapi.ArbitrationFeeInfo, *kmapi.ErrorDetail) {
+func checkArbitrationConnection(ctx context.Context, endpoint arbitration.Endpoint) (kmapi.ArbitrationConnectionStatus, *kmapi.ErrorDetail) {
 	// 设置查询没有买卖任务，用临时出站 Host，避免启动卖方监听或动用钱包密钥。
 	host, err := libp2p.New(libp2p.NoListenAddrs)
 	if err != nil {
-		return kmapi.ArbitrationFeeInfo{}, errDetail(kmapi.ErrInternal, err.Error())
+		return kmapi.ArbitrationConnectionStatus{}, errDetail(kmapi.ErrInternal, err.Error())
 	}
 	defer host.Close()
 
 	client := arbitration.Client{Host: host}
-	info, err := client.Query(ctx, endpoint)
-	if err != nil {
-		return kmapi.ArbitrationFeeInfo{}, errDetail(kmapi.ErrInternal, err.Error())
+	if err := client.Check(ctx, endpoint); err != nil {
+		return kmapi.ArbitrationConnectionStatus{}, errDetail(kmapi.ErrInternal, err.Error())
 	}
-	return kmapi.ArbitrationFeeInfo{
-		Unit: "content-item", BaseSat: info.BaseSat, PerItemSat: info.PerItemSat, RetentionSeconds: info.RetentionSeconds,
-	}, nil
+	return kmapi.ArbitrationConnectionStatus{Connected: true}, nil
 }
