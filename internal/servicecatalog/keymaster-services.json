@@ -1,5 +1,8 @@
 {
   "main": {
+    "collector": {
+      "baseUrl": "https://collector.bsv8.com/"
+    },
     "market": {
       "baseUrl": "https://market.bsv8.com"
     },
@@ -22,6 +25,9 @@
     }
   },
   "test": {
+    "collector": {
+      "baseUrl": "https://collector-test.bsv8.com/"
+    },
     "market": {
       "baseUrl": "https://market-test.bsv8.com"
     },
