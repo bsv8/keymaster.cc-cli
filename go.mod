@@ -5,16 +5,16 @@ go 1.26.0
 require (
 	fyne.io/systray v1.12.2
 	github.com/bsv-blockchain/go-sdk v1.7.2
-	github.com/bsv8/BitFSProtocol v0.6.0
+	github.com/bsv8/BitFSProtocol v0.7.0
 	github.com/bsv8/ChannelProtocol v0.6.0
 	github.com/bsv8/KeyHold/go/v2 v2.1.0
-	github.com/bsv8/KeymasterAPIProtocol v0.1.9
+	github.com/bsv8/KeymasterAPIProtocol v0.1.10
 	github.com/bsv8/KeymasterMarketProtocol v0.1.1
 	github.com/bsv8/MasterSeed v1.1.0
 	github.com/bsv8/SatSubscriptionProtocol v0.4.1
 	github.com/bsv8/StreamSeed v0.3.0
 	github.com/bsv8/bitcoin-libp2p v0.3.2
-	github.com/bsv8/keymaster.cc-download-scheduler v0.4.0
+	github.com/bsv8/keymaster.cc-download-scheduler v0.4.1
 	github.com/bsv8/keymaster.cc-utxo-manager v0.7.0
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
 	github.com/fxamacker/cbor/v2 v2.9.2
@@ -46,7 +46,7 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bsv8/MultisigPool/v4 v4.0.0 // indirect
 	github.com/bsv8/WebLoom/go v0.6.2
-	github.com/bsv8/keymaster.cc-bitfs v0.3.0
+	github.com/bsv8/keymaster.cc-bitfs v0.3.2
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cyberphone/json-canonicalization v0.0.0-20241213102144-19d51d7fe467 // indirect
 	github.com/davidlazar/go-crypto v0.0.0-20200604182044-b73af7476f6c // indirect

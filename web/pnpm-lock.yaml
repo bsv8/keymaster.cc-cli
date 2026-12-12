@@ -15,11 +15,11 @@ importers:
         specifier: 2.1.0
         version: 2.1.0
       keymaster-api-protocol:
-        specifier: 0.1.5
-        version: 0.1.5
+        specifier: 0.1.8
+        version: 0.1.8
       keymaster-connect:
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.6.0
+        version: 0.6.0
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -27,8 +27,8 @@ importers:
         specifier: 18.3.1
         version: 18.3.1(react@18.3.1)
       webloom-framework:
-        specifier: 0.6.2
-        version: 0.6.2(react@18.3.1)
+        specifier: 0.6.3
+        version: 0.6.3(react@18.3.1)
     devDependencies:
       '@vitejs/plugin-react':
         specifier: 4.7.0
@@ -516,11 +516,11 @@ packages:
   keyhold@2.1.0:
     resolution: {integrity: sha512-MsphUUVSp9VcpNuO5m7Ug4kd1yhUSr8HUBgZ22EzM0PwwzA1SU8fbf0omgy2apBW7yiVY5yX/7ITd2ow5BDvSQ==}
 
-  keymaster-api-protocol@0.1.5:
-    resolution: {integrity: sha512-qt2xmf2V4qy3XBuz+rTkVGOv7HnzdeJo6fnDvX33hLoyaz2A/a4VUx62NJvrYmmsp/+oIiauQFh+UJ1F0AoCDQ==}
+  keymaster-api-protocol@0.1.8:
+    resolution: {integrity: sha512-4mkkaOw3hKcPVFweisReBgdlHRNY9AOtZFdBKHgqV7BjXzjj1jIHetTKmgPNlpC9S1NFBoMeg5khuiPLB8+7EQ==}
 
-  keymaster-connect@0.2.0:
-    resolution: {integrity: sha512-2pjImZZRu908rPx3sZyXxFiKnSqgMw4Oiu0MWyEo0KkSoQBdpKirsNNuP/V+HQqN3Dt2uN8lkj0JJQUO68DSvQ==}
+  keymaster-connect@0.6.0:
+    resolution: {integrity: sha512-2VSXB0ks//ZRFEJJ1ORGgxDRhadSIMnkeHH0Yn7Yzg6SH2+d6GBd/1fv+D3anzxsKWS7Ah1miKdpm501xnqxFg==}
     engines: {node: '>=20.19'}
 
   loose-envify@1.4.0:
@@ -615,8 +615,8 @@ packages:
       terser:
         optional: true
 
-  webloom-framework@0.6.2:
-    resolution: {integrity: sha512-0EbmRx/c/YTD7DlQzFs/8DdxtSPhy0h8KwSAP8yZGFkxZ8ICLTR3tgUC0y1Ghrg/u8uWARncCNoQQ6nOLWiLAg==}
+  webloom-framework@0.6.3:
+    resolution: {integrity: sha512-WaS1MCvr2VxkmnZfb6I2kfmtlrpCUQ5PcnH87tyPLUO64ihYysWA6XTPg4Ju1ckxqf7sp6rG8Q2xT96X2hlHzQ==}
     engines: {node: '>=18'}
     peerDependencies:
       react: '>=18'
@@ -1015,9 +1015,9 @@ snapshots:
     dependencies:
       '@noble/curves': 2.4.0
 
-  keymaster-api-protocol@0.1.5: {}
+  keymaster-api-protocol@0.1.8: {}
 
-  keymaster-connect@0.2.0:
+  keymaster-connect@0.6.0:
     dependencies:
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
@@ -1110,7 +1110,7 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
 
-  webloom-framework@0.6.2(react@18.3.1):
+  webloom-framework@0.6.3(react@18.3.1):
     optionalDependencies:
       react: 18.3.1
 

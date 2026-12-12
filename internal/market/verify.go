@@ -77,7 +77,11 @@ func decodeVerifiedProof(proof string) (verifiedProof, error) {
 	if err != nil {
 		return verifiedProof{}, err
 	}
-	return verifiedProof{pub: pub, url: pub.URL, id: id}, nil
+	var primary *apppublication.URLChannel
+	if len(pub.URLs) > 0 {
+		primary = &pub.URLs[0]
+	}
+	return verifiedProof{pub: pub, url: primary, id: id}, nil
 }
 
 // FetchMarketEntries 拉取并整份校验一个市场的目录响应：GET 完整目录 URL，
@@ -192,30 +196,31 @@ func VerifyManualURL(ctx context.Context, rawURL string) (connect.DirectoryEntry
 	if err != nil {
 		return connect.DirectoryEntry{}, err
 	}
-	if publication.URL == nil {
-		return connect.DirectoryEntry{}, fmt.Errorf("publication has no URL channel")
-	}
 	publicationID, err := apppublication.PublicationID(publication)
 	if err != nil {
 		return connect.DirectoryEntry{}, err
 	}
-	entryOrigin, err := connect.ParseEntryOrigin(publication.URL.Address)
-	if err != nil {
-		return connect.DirectoryEntry{}, err
+	urls := make([]connect.DirectoryURL, 0, len(publication.URLs))
+	for _, entry := range publication.URLs {
+		entryOrigin, err := connect.ParseEntryOrigin(entry.Address)
+		if err != nil {
+			return connect.DirectoryEntry{}, err
+		}
+		urls = append(urls, connect.DirectoryURL{
+			PublicationID: publicationID,
+			Display:       apppublication.AppDisplay{Name: publication.Name, Description: publication.Description, Icon: entry.Icon},
+			URL:           entry.Address, Origin: entryOrigin,
+		})
 	}
-	display := apppublication.AppDisplay{Name: publication.Name, Description: publication.Description, Icon: publication.URL.Icon}
 	return connect.DirectoryEntry{
 		PublicationID:   publicationID,
 		AppVersion:      publication.AppVersion,
 		AppPublicKeyHex: publication.AppPublicKeyHex,
 		Name:            publication.Name,
 		Description:     publication.Description,
-		Icon:            publication.URL.Icon,
-		URLs: []connect.DirectoryURL{{
-			PublicationID: publicationID, Display: display,
-			URL: publication.URL.Address, Origin: entryOrigin,
-		}},
-		Files: []connect.DirectoryFiles{},
+		Icon:            publication.URLs[0].Icon,
+		URLs:            urls,
+		Files:           []connect.DirectoryFiles{},
 	}, nil
 }
 

@@ -101,8 +101,8 @@ func ValidateDirectorySnapshot(entries []DirectoryEntry) error {
 		if err := apppublication.ValidateAppVersion(e.AppVersion); err != nil {
 			return err
 		}
-		if len(e.URLs) > 1 || len(e.Files) > 1 {
-			return fmt.Errorf("multiple current publication channels")
+		if len(e.Files) > 1 {
+			return fmt.Errorf("multiple current Files channels")
 		}
 		if _, err := apppublication.ValidateAppPubKey(e.AppPublicKeyHex); err != nil {
 			return err

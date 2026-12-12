@@ -56,7 +56,7 @@ type Publication struct {
 	AppPublicKeyHex string        `json:"appPublicKeyHex"`
 	Name            string        `json:"name"`
 	Description     string        `json:"description"`
-	URL             *URLChannel   `json:"url,omitempty"`
+	URLs            []URLChannel  `json:"urls,omitempty"`
 	Files           *FilesChannel `json:"files,omitempty"`
 }
 type PublicationProof struct {
@@ -66,8 +66,8 @@ type PublicationProof struct {
 
 func (p *Publication) Display() AppDisplay {
 	icon := ""
-	if p.URL != nil {
-		icon = p.URL.Icon
+	if len(p.URLs) > 0 {
+		icon = p.URLs[0].Icon
 	} else if p.Files != nil {
 		icon = p.Files.Icon
 	}
@@ -282,11 +282,11 @@ func parsePublication(value any) (*Publication, error) {
 	keys := []string{"version", "appVersion", "kind", "appPublicKeyHex", "name", "description"}
 	switch kind {
 	case "url":
-		keys = append(keys, "url")
+		keys = append(keys, "urls")
 	case "files":
 		keys = append(keys, "files")
 	case "both":
-		keys = append(keys, "url", "files")
+		keys = append(keys, "urls", "files")
 	default:
 		return nil, fmt.Errorf("publication kind invalid")
 	}
@@ -313,18 +313,27 @@ func parsePublication(value any) (*Publication, error) {
 	if _, e = ParseDisplay(map[string]any{"name": p.Name, "description": p.Description, "icon": "valid"}); e != nil {
 		return nil, e
 	}
-	if p.URL != nil {
-		if _, e = exact(m["url"], "address", "icon"); e != nil {
-			return nil, e
+	if kind != "files" {
+		items, ok := m["urls"].([]any)
+		if !ok || len(items) == 0 {
+			return nil, fmt.Errorf("URL channel missing")
 		}
-		for _, s := range []string{p.URL.Address, p.URL.Icon} {
-			u, er := canonicalHTTPURL(s)
-			if er != nil || u != s || len(s) > 8192 {
-				return nil, fmt.Errorf("publication URL invalid")
+		addresses := make(map[string]bool, len(p.URLs))
+		for i, entry := range p.URLs {
+			if _, e = exact(items[i], "address", "icon"); e != nil {
+				return nil, e
+			}
+			if addresses[entry.Address] {
+				return nil, fmt.Errorf("duplicate publication URL")
+			}
+			addresses[entry.Address] = true
+			for _, value := range []string{entry.Address, entry.Icon} {
+				u, err := canonicalHTTPURL(value)
+				if err != nil || u != value || len(value) > 8192 {
+					return nil, fmt.Errorf("publication URL invalid")
+				}
 			}
 		}
-	} else if kind != "files" {
-		return nil, fmt.Errorf("URL channel missing")
 	}
 	if p.Files != nil {
 		f, e := exact(m["files"], "entrySeedhashhex", "icon", "files")
@@ -455,13 +464,13 @@ func VerifyPublication(proof *PublicationProof, expectedOrigin string) (*Publica
 		return nil, fmt.Errorf("publication signature mismatch")
 	}
 	if expectedOrigin != "" {
-		if p.URL == nil {
-			return nil, fmt.Errorf("URL channel required")
+		for _, entry := range p.URLs {
+			origin, err := apporigin.ParseEntryOrigin(entry.Address)
+			if err == nil && origin == expectedOrigin {
+				return p, nil
+			}
 		}
-		origin, e := apporigin.ParseEntryOrigin(p.URL.Address)
-		if e != nil || origin != expectedOrigin {
-			return nil, fmt.Errorf("publication origin mismatch")
-		}
+		return nil, fmt.Errorf("publication origin mismatch")
 	}
 	return p, nil
 }
