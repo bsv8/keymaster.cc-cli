@@ -27,6 +27,7 @@ type Supplier struct {
 }
 
 type Services struct {
+	Collector           Origin                 `json:"collector"`
 	Market              Origin                 `json:"market"`
 	Domain              Origin                 `json:"domain"`
 	SatSupplier         Supplier               `json:"satSupplier"`
@@ -39,6 +40,11 @@ func Builtin(network string) Services {
 		panic(err)
 	}
 	return catalog[network]
+}
+
+// CollectorEndpoint is the official origin. CLI user targets are configured separately.
+func CollectorEndpoint(network string) string {
+	return strings.TrimRight(Builtin(network).Collector.BaseURL, "/")
 }
 
 func override(network, service string) (json.RawMessage, error) {

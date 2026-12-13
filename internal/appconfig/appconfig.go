@@ -30,6 +30,7 @@ import (
 
 	"github.com/bsv8/keymaster.cc-bitfs/arbitration"
 	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
+	"github.com/bsv8/keymaster.cc-cli/internal/settingsdefaults"
 )
 
 const (
@@ -91,10 +92,6 @@ type Services struct {
 	SatSuppliers        []Supplier             `json:"satSuppliers"`
 	ArbitrationServices []arbitration.Endpoint `json:"arbitrationServices,omitempty"`
 }
-
-// DefaultCollectorEndpoint is the official collector submission URL.
-// The official address is still TBD: confirm and replace before production.
-const DefaultCollectorEndpoint = "https://collector.bsv8.com"
 
 // CollectorEntry is one BitFSCollector submission target. Every submission
 // is sent to every enabled collector.
@@ -158,7 +155,10 @@ const (
 	DefaultSupplierName = "bsv8"
 )
 
-var defaultPrices = map[string]string{"main": "10000", "test": "100"}
+var defaultPrices = map[string]string{
+	"main": func() string { seed, _ := settingsdefaults.ServerDefaultPrices("main"); return seed }(),
+	"test": func() string { seed, _ := settingsdefaults.ServerDefaultPrices("test"); return seed }(),
+}
 
 // DefaultPrices returns the network default price.
 func DefaultPrices(network string) string {
@@ -189,6 +189,7 @@ type Store struct {
 	settingsPath string
 	info         *Info
 	settings     *Settings
+	overrides    settingsdefaults.Overrides
 }
 
 // New opens the store for dir (paths only; use Load/Init to populate).
@@ -390,13 +391,12 @@ func validateCollector(c *Collector) error {
 	return nil
 }
 
-// defaultsCollector builds the default collector settings: one official
-// target (URL TBD, disabled until confirmed) plus production intervals.
-func defaultsCollector() Collector {
+func defaultsCollector(network string) Collector {
 	return Collector{
 		Collectors: []CollectorEntry{{
 			ID: "official", Name: "官方",
-			Endpoint: DefaultCollectorEndpoint, Enabled: false,
+			Endpoint: servicecatalog.CollectorEndpoint(network),
+			Enabled:  settingsdefaults.CollectorEnabled(network),
 		}},
 		EarlyTriggerCount: 1001,
 		SubmitIntervalMs:  3600000,
@@ -415,8 +415,10 @@ func NewCollectorID() (string, error) {
 }
 
 // defaultsSettings builds fresh settings for network with revision 0.
+// 缺省值统一来源于 keymaster-settings.json（main/test 分开保存）。
 func defaultsSettings(network string) *Settings {
-	price := DefaultPrices(network)
+	price, blockPrice := settingsdefaults.ServerDefaultPrices(network)
+	maxPrice, poolBlocks, totalSeats, floatingSeats, requestTimeoutMs := settingsdefaults.Scheduler(network)
 	return &Settings{
 		Version:              SettingsVersion,
 		Revision:             0,
@@ -425,13 +427,13 @@ func defaultsSettings(network string) *Settings {
 		ApplicationOpenMode:  "iframe",
 		Language:             "system",
 		WOCAPIKey:            "",
-		FeeRateSatoshisPerKb: 1000,
+		FeeRateSatoshisPerKb: settingsdefaults.FeeRateSatoshisPerKb(network),
 		Scheduler: Scheduler{
-			MaxBlockPriceSatoshis: "0",
-			PoolBlocks:            4,
-			TotalSeats:            8,
-			FloatingSeats:         2,
-			RequestTimeoutMs:      5000,
+			MaxBlockPriceSatoshis: maxPrice,
+			PoolBlocks:            poolBlocks,
+			TotalSeats:            totalSeats,
+			FloatingSeats:         floatingSeats,
+			RequestTimeoutMs:      requestTimeoutMs,
 		},
 		Services: Services{
 			SatSuppliers: []Supplier{{
@@ -444,10 +446,10 @@ func defaultsSettings(network string) *Settings {
 		},
 		Server: ServerDefaults{
 			DefaultSeedPriceSatoshis:      price,
-			DefaultFullBlockPriceSatoshis: price,
+			DefaultFullBlockPriceSatoshis: blockPrice,
 			MaxBlocksPerBatch:             defaultStaticSaleBatchBlocks,
 			StreamSeedMaxBlocksPerBatch:   defaultStreamSeedSaleBatchBlocks,
-			Collector:                     defaultsCollector(),
+			Collector:                     defaultsCollector(network),
 		},
 	}
 }
@@ -492,7 +494,7 @@ func (s *Store) Init(network, publicKeyHex, networkAuthHex string) error {
 	if err != nil {
 		return err
 	}
-	settingsRaw, err := json.MarshalIndent(settings, "", "  ")
+	settingsRaw, err := json.MarshalIndent(settingsFile{Version: SettingsVersion}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -531,169 +533,46 @@ func (s *Store) Load() error {
 	if err != nil {
 		return fmt.Errorf("读取 settings.json 失败: %w", err)
 	}
-	settingsRaw = migrateLegacyCollectorShape(settingsRaw)
-	var settings Settings
-	dec := json.NewDecoder(bytes.NewReader(settingsRaw))
-	dec.DisallowUnknownFields()
-	// DisallowUnknownFields would reject future fields; instead use plain
-	// unmarshal and validate known fields so upgrades add fields safely.
-	if err := json.Unmarshal(settingsRaw, &settings); err != nil {
-		_ = dec
-		return fmt.Errorf("settings.json 不是有效 JSON: %w", err)
+	var file settingsFile
+	if err := json.Unmarshal(settingsRaw, &file); err != nil {
+		return fmt.Errorf("读取用户设置: %w", err)
 	}
-	applySettingsDefaults(&settings, info.BsvNetwork)
-	if err := validateSettings(&settings); err != nil {
+	settings := defaultsSettings(info.BsvNetwork)
+	settings.Version = file.Version
+	settings.Revision = file.Revision
+	if file.User != nil {
+		if _, ok := file.User["version"]; ok {
+			return errors.New("用户设置不能包含版本")
+		}
+		if _, ok := file.User["revision"]; ok {
+			return errors.New("用户设置不能包含修订号")
+		}
+		raw, err := json.Marshal(file.User)
+		if err != nil {
+			return err
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(settings); err != nil {
+			return err
+		}
+	}
+	if err := validateSettings(settings); err != nil {
 		return err
 	}
 	s.info = &info
-	s.settings = &settings
+	s.settings = settings
+	s.overrides = file.User
 	return nil
 }
 
-// applySettingsDefaults fills missing ordinary fields. It never changes the
-// network identity or revision semantics: empty strings that are legitimate
-// user values (e.g. WOCAPIKey) stay empty.
-func applySettingsDefaults(st *Settings, network string) {
-	if st.Port == 0 {
-		st.Port = DefaultPort
-	}
-	if st.ApplicationOpenMode == "" {
-		st.ApplicationOpenMode = "iframe"
-	}
-	if st.Theme == "" {
-		st.Theme = "system"
-	}
-	if st.Language == "" {
-		st.Language = "system"
-	}
-	if st.FeeRateSatoshisPerKb == 0 {
-		st.FeeRateSatoshisPerKb = 1000
-	}
-	if st.Scheduler.PoolBlocks == 0 {
-		st.Scheduler.PoolBlocks = 4
-	}
-	if st.Scheduler.TotalSeats == 0 {
-		st.Scheduler.TotalSeats = 8
-	}
-	if st.Scheduler.FloatingSeats == 0 {
-		st.Scheduler.FloatingSeats = 2
-	}
-	if st.Scheduler.RequestTimeoutMs == 0 {
-		st.Scheduler.RequestTimeoutMs = 5000
-	}
-	if st.Scheduler.MaxBlockPriceSatoshis == "" {
-		st.Scheduler.MaxBlockPriceSatoshis = "0"
-	}
-	if st.Server.DefaultSeedPriceSatoshis == "" {
-		st.Server.DefaultSeedPriceSatoshis = DefaultPrices(network)
-	}
-	if st.Server.DefaultFullBlockPriceSatoshis == "" {
-		st.Server.DefaultFullBlockPriceSatoshis = DefaultPrices(network)
-	}
-	if st.Server.MaxBlocksPerBatch == 0 {
-		st.Server.MaxBlocksPerBatch = defaultStaticSaleBatchBlocks
-	}
-	if st.Server.StreamSeedMaxBlocksPerBatch == 0 {
-		st.Server.StreamSeedMaxBlocksPerBatch = defaultStreamSeedSaleBatchBlocks
-	}
-	if len(st.Services.SatSuppliers) == 0 {
-		st.Services.SatSuppliers = []Supplier{{
-			ID: DefaultSupplierID, Name: DefaultSupplierName,
-			PublicKeyHex: builtinSupplier(network).PublicKeyHex,
-			Multiaddrs:   builtinSupplier(network).Multiaddrs,
-			Enabled:      true,
-		}}
-	}
-	migrateCollectorDefaults(st)
+// Only the user namespace can affect settings. Identity lives in info.json.
+type settingsFile struct {
+	Version  int                        `json:"version"`
+	Revision int64                      `json:"revision"`
+	User     settingsdefaults.Overrides `json:"user,omitempty"`
 }
 
-// migrateCollectorDefaults handles old single-endpoint collector files and
-// fills multi-collector interval defaults. Old shape
-// server.collector={enabled,endpoint} becomes one entry; missing intervals
-// get production defaults. New files are untouched.
-func migrateCollectorDefaults(st *Settings) {
-	c := &st.Server.Collector
-	if len(c.Collectors) == 0 && c.EarlyTriggerCount == 0 && c.SubmitIntervalMs == 0 && c.RetryBaseMs == 0 && c.RetryCapMs == 0 {
-		// No collector section at all: fresh defaults (official, disabled).
-		*c = defaultsCollector()
-		return
-	}
-	if c.EarlyTriggerCount == 0 {
-		c.EarlyTriggerCount = 1001
-	}
-	if c.SubmitIntervalMs == 0 {
-		c.SubmitIntervalMs = 3600000
-	}
-	if c.RetryBaseMs == 0 {
-		c.RetryBaseMs = 30000
-	}
-	if c.RetryCapMs == 0 {
-		c.RetryCapMs = 3600000
-	}
-}
-
-// migrateLegacyCollectorShape converts the pre-multi shape
-// server.collector={enabled,endpoint} into Collectors entries. It runs on the
-// raw JSON before typed unmarshal loses the old fields.
-func migrateLegacyCollectorShape(raw []byte) []byte {
-	var shell map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &shell); err != nil {
-		return raw
-	}
-	serverRaw, ok := shell["server"]
-	if !ok {
-		return raw
-	}
-	var server map[string]json.RawMessage
-	if err := json.Unmarshal(serverRaw, &server); err != nil {
-		return raw
-	}
-	collRaw, ok := server["collector"]
-	if !ok {
-		return raw
-	}
-	var coll map[string]json.RawMessage
-	if err := json.Unmarshal(collRaw, &coll); err != nil {
-		return raw
-	}
-	if _, has := coll["collectors"]; has {
-		return raw
-	}
-	enabled := false
-	endpoint := ""
-	if v, ok := coll["enabled"]; ok {
-		_ = json.Unmarshal(v, &enabled)
-	}
-	if v, ok := coll["endpoint"]; ok {
-		_ = json.Unmarshal(v, &endpoint)
-	}
-	if !enabled && strings.TrimSpace(endpoint) == "" {
-		return raw
-	}
-	entry := CollectorEntry{ID: "legacy", Name: "旧配置", Endpoint: endpoint, Enabled: enabled}
-	collectors, _ := json.Marshal([]CollectorEntry{entry})
-	dc := defaultsCollector()
-	early, _ := json.Marshal(dc.EarlyTriggerCount)
-	interval, _ := json.Marshal(dc.SubmitIntervalMs)
-	base, _ := json.Marshal(dc.RetryBaseMs)
-	capMs, _ := json.Marshal(dc.RetryCapMs)
-	coll["collectors"] = collectors
-	coll["earlyTriggerCount"] = early
-	coll["submitIntervalMs"] = interval
-	coll["retryBaseMs"] = base
-	coll["retryCapMs"] = capMs
-	delete(coll, "enabled")
-	delete(coll, "endpoint")
-	server["collector"], _ = json.Marshal(coll)
-	shell["server"], _ = json.Marshal(server)
-	out, err := json.Marshal(shell)
-	if err != nil {
-		return raw
-	}
-	return out
-}
-
-// Snapshot returns deep copies of the current state. Call Load or Init first.
 func (s *Store) Snapshot() (Info, Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -707,26 +586,6 @@ func (s *Store) Snapshot() (Info, Settings, error) {
 	var settings Settings
 	_ = json.Unmarshal(settingsRaw, &settings)
 	return info, settings, nil
-}
-
-// saveLocked replaces each file in sequence; caller holds s.mu and has
-// already bumped revisions.
-func (s *Store) saveLocked() error {
-	infoRaw, err := json.MarshalIndent(s.info, "", "  ")
-	if err != nil {
-		return err
-	}
-	settingsRaw, err := json.MarshalIndent(s.settings, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := writeFileAtomic(s.infoPath, append(infoRaw, '\n')); err != nil {
-		return err
-	}
-	if err := writeFileAtomic(s.settingsPath, append(settingsRaw, '\n')); err != nil {
-		return err
-	}
-	return nil
 }
 
 // UpdateInfo applies fn to a copy of info, validates, bumps revision and
@@ -778,6 +637,10 @@ func (s *Store) UpdateInfo(expectedRevision int64, fn func(*Info) error) (Info, 
 // valid state, so an explicitly provided zero value stays invalid instead of
 // being masked by a default. Defaults are only filled on Load for old files.
 func (s *Store) UpdateSettings(expectedRevision int64, fn func(*Settings) error) (Settings, error) {
+	return s.editSettings(expectedRevision, false, fn)
+}
+
+func (s *Store) editSettings(expectedRevision int64, reset bool, fn func(*Settings) error) (Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.info == nil || s.settings == nil {
@@ -797,26 +660,36 @@ func (s *Store) UpdateSettings(expectedRevision int64, fn func(*Settings) error)
 	if err := validateSettings(&next); err != nil {
 		return Settings{}, err
 	}
-	prev := s.settings
-	s.settings = &next
-	if err := func() error {
-		raw, err := json.MarshalIndent(s.settings, "", "  ")
+	var overrides settingsdefaults.Overrides
+	if !reset {
+		before, err := settingsdefaults.Fields(s.settings)
 		if err != nil {
-			return err
+			return Settings{}, err
 		}
-		return writeFileAtomic(s.settingsPath, append(raw, '\n'))
-	}(); err != nil {
-		s.settings = prev
+		after, err := settingsdefaults.Fields(next)
+		if err != nil {
+			return Settings{}, err
+		}
+		overrides = s.overrides.Changed(before, after)
+		delete(overrides, "version")
+		delete(overrides, "revision")
+	}
+	encoded, err := json.MarshalIndent(settingsFile{next.Version, next.Revision, overrides}, "", "  ")
+	if err != nil {
 		return Settings{}, err
 	}
-	out := *s.settings
-	return out, nil
+	if err := writeFileAtomic(s.settingsPath, append(encoded, '\n')); err != nil {
+		return Settings{}, err
+	}
+	s.settings = &next
+	s.overrides = overrides
+	return next, nil
 }
 
 // ResetSettings restores ordinary parameters to defaults (port included) and
 // bumps revision. Identity and business data are untouched.
 func (s *Store) ResetSettings(expectedRevision int64) (Settings, error) {
-	return s.UpdateSettings(expectedRevision, func(next *Settings) error {
+	return s.editSettings(expectedRevision, true, func(next *Settings) error {
 		fresh := defaultsSettings(s.info.BsvNetwork)
 		// Preserve nothing except the fact that a reset happened: all
 		// ordinary parameters return to defaults.

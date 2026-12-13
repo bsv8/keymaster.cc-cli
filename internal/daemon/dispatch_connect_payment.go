@@ -13,6 +13,7 @@ import (
 	"github.com/bsv-blockchain/go-sdk/script"
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
+	"github.com/bsv8/keymaster.cc-cli/internal/settingsdefaults"
 	"github.com/bsv8/keymaster.cc-cli/internal/wallet"
 	"github.com/bsv8/keymaster.cc-cli/internal/woc"
 )
@@ -403,7 +404,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	}
 	feeRate := settings.FeeRateSatoshisPerKb
 	if feeRate <= 0 {
-		feeRate = 1000
+		feeRate = settingsdefaults.FeeRateSatoshisPerKb(network)
 	}
 	spend, err := w.BuildWithFeeRate(ctx, walletOutputs, feeRate)
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/bsv8/keymaster.cc-bitfs/arbitration"
 	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
+	"github.com/bsv8/keymaster.cc-cli/internal/settingsdefaults"
 	"github.com/bsv8/keymaster.cc-cli/internal/wallet"
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 )
@@ -33,13 +34,6 @@ const (
 
 // Default supplier gateway addresses from keymaster.cc.
 const ()
-
-// Price defaults per network (sats). The server default applies to files
-// without an individual price; seed and full block use the same value.
-var defaultPrices = map[Network]string{
-	NetworkMain: "10000",
-	NetworkTest: "100",
-}
 
 // Scheduler holds the buyer scheduling kernel settings.
 type Scheduler struct {
@@ -86,7 +80,7 @@ type Collector struct {
 	Enabled bool `json:"enabled"`
 	// Endpoint is the collector service address, for example
 	// https://collector.example.com.
-	Endpoint string `json:"endpoint,omitempty"`
+	Endpoint string `json:"endpoint"`
 }
 
 // Admin holds the local Web Admin settings.
@@ -98,6 +92,8 @@ type Admin struct {
 // the sibling key.json (see KeyPath); settings can be freely overwritten
 // without touching the wallet.
 type Config struct {
+	previous   settingsdefaults.Overrides
+	overrides  settingsdefaults.Overrides
 	Version    int     `json:"version"`
 	BsvNetwork Network `json:"bsvNetwork"`
 	WOCAPIKey  string  `json:"wocApiKey"`
@@ -259,7 +255,7 @@ func InitWithKey(path string, network Network, password string, privateKey []byt
 	if err != nil {
 		return nil, err
 	}
-	price := defaultPrices[network]
+
 	keyPath := KeyPath(path)
 	if _, err := os.Stat(keyPath); err == nil {
 		return nil, fmt.Errorf("钱包文件已存在: %s", keyPath)
@@ -272,17 +268,28 @@ func InitWithKey(path string, network Network, password string, privateKey []byt
 	if err := writeFileAtomic(keyPath, keyEncoded); err != nil {
 		return nil, err
 	}
-	cfg := &Config{
+	cfg := initialConfig(network, apiKey)
+	if err := cfg.Save(path); err != nil {
+		_ = os.Remove(keyPath)
+		return nil, err
+	}
+	return cfg, nil
+}
+
+func initialConfig(network Network, apiKey string) *Config {
+	price, blockPrice := settingsdefaults.ServerDefaultPrices(string(network))
+	maxPrice, poolBlocks, totalSeats, floatingSeats, requestTimeoutMs := settingsdefaults.Scheduler(string(network))
+	return &Config{
 		Version:              Version,
 		BsvNetwork:           network,
 		WOCAPIKey:            "",
-		FeeRateSatoshisPerKb: 1000,
+		FeeRateSatoshisPerKb: settingsdefaults.FeeRateSatoshisPerKb(string(network)),
 		Scheduler: Scheduler{
-			MaxBlockPriceSatoshis: "0",
-			PoolBlocks:            4,
-			TotalSeats:            8,
-			FloatingSeats:         2,
-			RequestTimeoutMs:      5000,
+			MaxBlockPriceSatoshis: maxPrice,
+			PoolBlocks:            poolBlocks,
+			TotalSeats:            totalSeats,
+			FloatingSeats:         floatingSeats,
+			RequestTimeoutMs:      requestTimeoutMs,
 		},
 		Services: Services{
 			SatSuppliers: []Supplier{{
@@ -294,36 +301,28 @@ func InitWithKey(path string, network Network, password string, privateKey []byt
 			}},
 		},
 		Server: Server{
+			Collector:                     Collector{Endpoint: servicecatalog.CollectorEndpoint(string(network)), Enabled: settingsdefaults.CollectorEnabled(string(network))},
 			DefaultSeedPriceSatoshis:      price,
-			DefaultFullBlockPriceSatoshis: price,
+			DefaultFullBlockPriceSatoshis: blockPrice,
 		},
 		Admin: Admin{APIKey: apiKey},
 	}
-	if err := cfg.Save(path); err != nil {
-		_ = os.Remove(keyPath)
-		return nil, err
-	}
-	return cfg, nil
 }
 
-// Load reads and strictly validates the settings file. The wallet lives in
-// the sibling key.json (see LoadKey); a config that still embeds "wallet"
-// is rejected—split it first with MigrateEmbeddedWallet.
+type settingsFile struct {
+	Version    int                        `json:"version"`
+	BsvNetwork Network                    `json:"bsvNetwork"`
+	WOCAPIKey  string                     `json:"wocApiKey,omitempty"`
+	Admin      Admin                      `json:"admin"`
+	User       settingsdefaults.Overrides `json:"user,omitempty"`
+}
+
 func Load(path string) (*Config, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	var shell struct {
-		Version              int       `json:"version"`
-		BsvNetwork           Network   `json:"bsvNetwork"`
-		WOCAPIKey            string    `json:"wocApiKey"`
-		FeeRateSatoshisPerKb int64     `json:"feeRateSatoshisPerKb"`
-		Scheduler            Scheduler `json:"scheduler"`
-		Services             Services  `json:"services"`
-		Server               Server    `json:"server"`
-		Admin                Admin     `json:"admin"`
-	}
+	var shell settingsFile
 	if err := json.Unmarshal(raw, &shell); err != nil {
 		return nil, fmt.Errorf("配置文件不是有效 JSON: %w", err)
 	}
@@ -340,24 +339,41 @@ func Load(path string) (*Config, error) {
 	if !shell.BsvNetwork.Valid() {
 		return nil, fmt.Errorf("配置网络无效: %q", shell.BsvNetwork)
 	}
-	if shell.FeeRateSatoshisPerKb == 0 {
-		// Configs created before the fee-rate field adopt the default.
-		shell.FeeRateSatoshisPerKb = 1000
+	cfg := initialConfig(shell.BsvNetwork, shell.Admin.APIKey)
+	cfg.WOCAPIKey = shell.WOCAPIKey
+	if shell.User != nil {
+		for key := range shell.User {
+			switch key {
+			case "scheduler", "server", "services", "feeRateSatoshisPerKb":
+			default:
+				return nil, fmt.Errorf("未知用户设置 %s", key)
+			}
+		}
+		data, err := json.Marshal(shell.User)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(data, cfg); err != nil {
+			return nil, err
+		}
 	}
-	cfg := &Config{
-		Version:              shell.Version,
-		BsvNetwork:           shell.BsvNetwork,
-		WOCAPIKey:            shell.WOCAPIKey,
-		FeeRateSatoshisPerKb: shell.FeeRateSatoshisPerKb,
-		Scheduler:            shell.Scheduler,
-		Services:             shell.Services,
-		Server:               shell.Server,
-		Admin:                shell.Admin,
+	cfg.overrides = shell.User
+	cfg.previous, err = settingsdefaults.Fields(cfg)
+	if err != nil {
+		return nil, err
 	}
 	if err := cfg.validate(); err != nil {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// Reset clears user settings to unified defaults (delete semantics).
+// Network identity and WOC API key are preserved.
+func (c *Config) Reset() {
+	fresh := initialConfig(c.BsvNetwork, c.Admin.APIKey)
+	fresh.WOCAPIKey = c.WOCAPIKey
+	*c = *fresh
 }
 
 // Save writes the config atomically with 0600 permissions.
@@ -369,7 +385,23 @@ func (c *Config) Save(path string) error {
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return fmt.Errorf("创建配置目录失败: %w", err)
 	}
-	encoded, err := json.MarshalIndent(c, "", "  ")
+	before := c.previous
+	if before == nil {
+		var err error
+		before, err = settingsdefaults.Fields(initialConfig(c.BsvNetwork, c.Admin.APIKey))
+		if err != nil {
+			return err
+		}
+	}
+	after, err := settingsdefaults.Fields(c)
+	if err != nil {
+		return err
+	}
+	overrides := c.overrides.Changed(before, after)
+	for _, key := range []string{"version", "bsvNetwork", "wocApiKey", "admin"} {
+		delete(overrides, key)
+	}
+	encoded, err := json.MarshalIndent(settingsFile{c.Version, c.BsvNetwork, c.WOCAPIKey, c.Admin, overrides}, "", "  ")
 	if err != nil {
 		return fmt.Errorf("序列化配置失败: %w", err)
 	}
@@ -394,6 +426,8 @@ func (c *Config) Save(path string) error {
 	if err := os.Rename(temporaryName, path); err != nil {
 		return fmt.Errorf("替换配置文件失败: %w", err)
 	}
+	c.previous = after
+	c.overrides = overrides
 	return nil
 }
 

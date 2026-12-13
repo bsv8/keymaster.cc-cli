@@ -154,15 +154,17 @@ func settingsAddr(dataDir string) (string, error) {
 		return "", fmt.Errorf("无本机配置且未提供 --api，请提供 --api 或先运行 km daemon（未初始化时用浏览器完成初始化）: %w", err)
 	}
 	var settings struct {
-		Port int `json:"port"`
+		User struct {
+			Port int `json:"port"`
+		} `json:"user"`
 	}
 	if err := json.Unmarshal(raw, &settings); err != nil {
 		return "", fmt.Errorf("读取本机配置失败: %w", err)
 	}
-	if settings.Port == 0 {
-		settings.Port = 2100
+	if settings.User.Port == 0 {
+		settings.User.Port = 2100
 	}
-	return fmt.Sprintf("http://127.0.0.1:%d", settings.Port), nil
+	return fmt.Sprintf("http://127.0.0.1:%d", settings.User.Port), nil
 }
 
 // candidates 按优先级构造去重后的候选：显式 --api → 本机配置地址。

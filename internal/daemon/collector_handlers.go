@@ -4,13 +4,13 @@ import (
 	"sort"
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
-	"github.com/bsv8/keymaster.cc-cli/internal/appconfig"
 	"github.com/bsv8/keymaster.cc-cli/internal/collector"
+	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 )
 
 // collectorStatusView 构建采集器状态视图，供 API 与事件发布共用。
 func (d *Daemon) collectorStatusView() kmapi.CollectorStatus {
-	_, settings, err := d.store.Snapshot()
+	info, settings, err := d.store.Snapshot()
 	if err != nil {
 		return kmapi.CollectorStatus{}
 	}
@@ -56,7 +56,7 @@ func (d *Daemon) collectorStatusView() kmapi.CollectorStatus {
 			"retryBaseMs":       settings.Server.Collector.RetryBaseMs,
 			"retryCapMs":        settings.Server.Collector.RetryCapMs,
 		},
-		OfficialEndpoint: reqStr(appconfig.DefaultCollectorEndpoint),
+		OfficialEndpoint: reqStr(servicecatalog.CollectorEndpoint(info.BsvNetwork)),
 	}
 }
 
