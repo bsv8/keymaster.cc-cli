@@ -9,6 +9,9 @@
       "mode": "auto",
       "accent": "orange"
     },
+    "advanced": {
+      "visible": false
+    },
     "language": {
       "mode": "auto",
       "language": "en"
@@ -49,7 +52,7 @@
         "maxFullBlockPriceSatoshis": "0",
         "maxConcurrentDownloads": 1,
         "refundDelayBlocks": 5,
-        "poolBlocks": 30,
+        "poolBlocks": 4,
         "streamSeedPoolBlocks": 32,
         "schedulerTotalSeats": 8,
         "schedulerSeatsPerSeller": 1,
@@ -59,7 +62,7 @@
       },
       "scheduler": {
         "maxFullBlockPriceSatoshis": "0",
-        "poolBlocks": 30,
+        "poolBlocks": 4,
         "totalSeats": 8,
         "floatingSeats": 2,
         "requestTimeoutMs": 5000
@@ -67,7 +70,7 @@
       "seller": {
         "seedPriceSatoshis": "100",
         "fullBlockPriceSatoshis": "100",
-        "maxBlocksPerBatch": 5,
+        "maxBlocksPerBatch": 1,
         "streamSeedMaxBlocksPerBatch": 64,
         "quoteLifetimeSeconds": 300,
         "paymentTimeoutSeconds": 60,
@@ -108,7 +111,7 @@
     },
     "cli": {
       "feeRateSatoshisPerKb": 1000,
-      "maxBlocksPerBatch": 5,
+      "maxBlocksPerBatch": 16,
       "streamSeedMaxBlocksPerBatch": 64,
       "serverDefaultPrices": {
         "seedPriceSatoshis": "10000",
@@ -158,7 +161,7 @@
         "maxFullBlockPriceSatoshis": "0",
         "maxConcurrentDownloads": 1,
         "refundDelayBlocks": 5,
-        "poolBlocks": 10,
+        "poolBlocks": 4,
         "streamSeedPoolBlocks": 32,
         "schedulerTotalSeats": 8,
         "schedulerSeatsPerSeller": 1,
@@ -168,7 +171,7 @@
       },
       "scheduler": {
         "maxFullBlockPriceSatoshis": "0",
-        "poolBlocks": 10,
+        "poolBlocks": 4,
         "totalSeats": 8,
         "floatingSeats": 2,
         "requestTimeoutMs": 5000
@@ -176,7 +179,7 @@
       "seller": {
         "seedPriceSatoshis": "10",
         "fullBlockPriceSatoshis": "10",
-        "maxBlocksPerBatch": 2,
+        "maxBlocksPerBatch": 1,
         "streamSeedMaxBlocksPerBatch": 64,
         "quoteLifetimeSeconds": 300,
         "paymentTimeoutSeconds": 60,
@@ -217,7 +220,7 @@
     },
     "cli": {
       "feeRateSatoshisPerKb": 1000,
-      "maxBlocksPerBatch": 2,
+      "maxBlocksPerBatch": 16,
       "streamSeedMaxBlocksPerBatch": 64,
       "serverDefaultPrices": {
         "seedPriceSatoshis": "100",

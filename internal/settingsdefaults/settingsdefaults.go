@@ -1,6 +1,6 @@
 // Package settingsdefaults resolves unified settings defaults for a wallet network.
 //
-// Source: BSV8_Engineering/ops/keymaster-settings/keymaster-settings.json.
+// Source: keymaster.cc/packages/contracts/src/keymaster-settings.json.
 // Top level is split main/test; even identical values are stored separately
 // so future network divergence needs no source reshape.
 package settingsdefaults
