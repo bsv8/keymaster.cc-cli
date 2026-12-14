@@ -126,7 +126,7 @@ func (d *Daemon) collectorSetDescription(ctx context.Context, seedHash, desc str
 
 func (d *Daemon) collectorApplyConfig(ctx context.Context, body kmapi.CollectorConfigRequest) error {
 	d.settingsApplyMu.Lock()
-	updated, err := d.store.UpdateSettings(body.Revision, func(next *appconfig.Settings) error {
+	updated, err := d.store.UpdateSettings(body.Revision, map[string]any{"server": map[string]any{"collector": body}}, func(next *appconfig.Settings) error {
 		if body.Collectors != nil {
 			next.Server.Collector.Collectors = collectorEntriesToApp(body.Collectors)
 		}

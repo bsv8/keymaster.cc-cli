@@ -22,6 +22,8 @@ type Layout struct {
 	LockPath     string
 }
 
+func SettingsPath(dir string) string { return filepath.Join(dir, "settings", "overrides.json") }
+
 // Resolve returns the layout for dir. Empty dir means default (~/.km).
 func Resolve(dir string) (Layout, error) {
 	if dir == "" {
@@ -39,7 +41,7 @@ func Resolve(dir string) (Layout, error) {
 		Dir:          abs,
 		KeyPath:      filepath.Join(abs, "vault", "key.json"),
 		InfoPath:     filepath.Join(abs, "vault", "info.json"),
-		SettingsPath: filepath.Join(abs, "background", "settings.json"),
+		SettingsPath: SettingsPath(abs),
 		DownloadDir:  filepath.Join(abs, "download"),
 		SellDir:      filepath.Join(abs, "sell"),
 		RootsDir:     filepath.Join(abs, "sell", "roots"),
@@ -64,9 +66,6 @@ func (l Layout) HasInitMarkers() bool {
 		return false
 	}
 	if _, err := os.Stat(l.InfoPath); err != nil {
-		return false
-	}
-	if _, err := os.Stat(l.SettingsPath); err != nil {
 		return false
 	}
 	return true

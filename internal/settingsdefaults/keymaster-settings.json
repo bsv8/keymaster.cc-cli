@@ -1,4 +1,9 @@
 {
+  "daemon": {
+    "port": 2100,
+    "theme": "system",
+    "language": "system"
+  },
   "display": {
     "appearance": {
       "mode": "auto",
@@ -103,12 +108,18 @@
     },
     "cli": {
       "feeRateSatoshisPerKb": 1000,
+      "maxBlocksPerBatch": 16,
+      "streamSeedMaxBlocksPerBatch": 64,
       "serverDefaultPrices": {
         "seedPriceSatoshis": "10000",
         "fullBlockPriceSatoshis": "10000"
       },
       "collector": {
-        "enabled": false
+        "enabled": false,
+        "earlyTriggerCount": 1001,
+        "submitIntervalMs": 3600000,
+        "retryBaseMs": 30000,
+        "retryCapMs": 3600000
       }
     }
   },
@@ -206,12 +217,18 @@
     },
     "cli": {
       "feeRateSatoshisPerKb": 1000,
+      "maxBlocksPerBatch": 16,
+      "streamSeedMaxBlocksPerBatch": 64,
       "serverDefaultPrices": {
         "seedPriceSatoshis": "100",
         "fullBlockPriceSatoshis": "100"
       },
       "collector": {
-        "enabled": false
+        "enabled": false,
+        "earlyTriggerCount": 1001,
+        "submitIntervalMs": 3600000,
+        "retryBaseMs": 30000,
+        "retryCapMs": 3600000
       }
     }
   }

@@ -495,7 +495,7 @@ func (d *Daemon) opSettingsUpdate(ctx context.Context, p kmapi.SettingsUpdate) (
 		}
 	}
 	d.settingsApplyMu.Lock()
-	updated, err := d.store.UpdateSettings(p.Revision, func(next *appconfig.Settings) error {
+	updated, err := d.store.UpdateSettings(p.Revision, p, func(next *appconfig.Settings) error {
 		if p.DomainServers != nil {
 			next.DomainServers = domainServers
 		}

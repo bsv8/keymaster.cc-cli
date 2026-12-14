@@ -46,3 +46,26 @@ func (o Overrides) Changed(before, after Overrides) Overrides {
 	}
 	return result
 }
+
+// Apply copies only explicitly submitted leaves from the validated settings.
+// Presence matters even when a submitted value equals the embedded default.
+func (o Overrides) Apply(selected, after Overrides) Overrides {
+	result := Overrides{}
+	for k, v := range o {
+		result[k] = v
+	}
+	for k, field := range selected {
+		v, ok := after[k]
+		if !ok {
+			continue
+		}
+		if child, ok := v.(map[string]any); ok {
+			mask, _ := field.(map[string]any)
+			existing, _ := o[k].(map[string]any)
+			result[k] = map[string]any(Overrides(existing).Apply(mask, child))
+		} else {
+			result[k] = v
+		}
+	}
+	return result
+}

@@ -2,7 +2,7 @@
 // 三级回退、密码输入、后台所有权与清理。命令或视图只负责交互，不直接
 // 操作后台业务对象。
 //
-// 新会话依次尝试：① 显式 --api → ② 本机 settings.json 端口对应地址 →
+// 新会话依次尝试：① 显式 --api → ② 本机 settings/overrides.json 端口对应地址 →
 // ③ 独占启动内嵌后台。仅连接失败时尝试下一级；业务错误、钱包锁定、
 // 协议不兼容、配置损坏、URL 非法明确报错，不绕过错误选择另一钱包。
 //
@@ -12,7 +12,6 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -22,6 +21,7 @@ import (
 	"time"
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
+	"github.com/bsv8/keymaster.cc-cli/internal/appconfig"
 	"github.com/bsv8/keymaster.cc-cli/internal/daemon"
 	"github.com/bsv8/keymaster.cc-cli/internal/datadir"
 	"github.com/bsv8/keymaster.cc-cli/internal/dlock"
@@ -135,8 +135,7 @@ func normalize(raw string) string {
 	return strings.TrimSuffix(strings.TrimSpace(raw), "/")
 }
 
-// settingsAddr 按需读取本机 settings.json 端口。文件不存在返回 ""（跳过
-// 本级）；损坏返回 explicit 错误（不回退、不掩盖）。
+// settingsAddr reads the effective port for an initialized local wallet.
 func settingsAddr(dataDir string) (string, error) {
 	dir := dataDir
 	if dir == "" {
@@ -146,25 +145,20 @@ func settingsAddr(dataDir string) (string, error) {
 		}
 		dir = filepath.Join(home, ".km")
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "background", "settings.json"))
+	store := appconfig.New(dir)
+	if _, err := os.Stat(store.InfoPath()); os.IsNotExist(err) {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
+	if err := store.Load(); err != nil {
+		return "", err
+	}
+	_, settings, err := store.Snapshot()
 	if err != nil {
-		if os.IsNotExist(err) {
-			return "", nil
-		}
-		return "", fmt.Errorf("无本机配置且未提供 --api，请提供 --api 或先运行 km daemon（未初始化时用浏览器完成初始化）: %w", err)
+		return "", err
 	}
-	var settings struct {
-		User struct {
-			Port int `json:"port"`
-		} `json:"user"`
-	}
-	if err := json.Unmarshal(raw, &settings); err != nil {
-		return "", fmt.Errorf("读取本机配置失败: %w", err)
-	}
-	if settings.User.Port == 0 {
-		settings.User.Port = 2100
-	}
-	return fmt.Sprintf("http://127.0.0.1:%d", settings.User.Port), nil
+	return fmt.Sprintf("http://127.0.0.1:%d", settings.Port), nil
 }
 
 // candidates 按优先级构造去重后的候选：显式 --api → 本机配置地址。

@@ -1,8 +1,8 @@
-// Package appconfig manages info.json and settings.json: the unified
+// Package appconfig manages info.json and settings/overrides.json: the unified
 // persistent store for network identity, sale roots and ordinary settings.
 //
 // key.json holds the official pure KeyHold document. info.json holds network,
-// wallet public key, network binding and sale root list. settings.json holds
+// wallet public key, network binding and sale root list. settings/overrides.json holds
 // ordinary parameters (port, theme, language, prices, scheduling). Business
 // data (ledgers, tasks, sessions, recovery evidence, indexes) is untouched.
 //
@@ -29,6 +29,7 @@ import (
 	"sync"
 
 	"github.com/bsv8/keymaster.cc-bitfs/arbitration"
+	"github.com/bsv8/keymaster.cc-cli/internal/datadir"
 	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 	"github.com/bsv8/keymaster.cc-cli/internal/settingsdefaults"
 )
@@ -36,11 +37,11 @@ import (
 const (
 	// InfoVersion is the info.json format version.
 	InfoVersion = 1
-	// SettingsVersion is the settings.json format version.
+	// SettingsVersion is the settings/overrides.json format version.
 	SettingsVersion = 1
-	// DefaultPort is the daemon HTTP port default.
-	DefaultPort = 2100
 )
+
+var DefaultPort = settingsdefaults.Daemon().Port
 
 var (
 	networkPattern = regexp.MustCompile(`^(main|test)$`)
@@ -123,16 +124,11 @@ type ServerDefaults struct {
 	DefaultFullBlockPriceSatoshis string    `json:"defaultFullBlockPriceSatoshis"`
 	MaxBlocksPerBatch             uint64    `json:"maxBlocksPerBatch"`
 	StreamSeedMaxBlocksPerBatch   uint64    `json:"streamSeedMaxBlocksPerBatch"`
-	ArbiterPublicKeys             []string  `json:"arbiterPublicKeys,omitempty"`
+	ArbiterPublicKeys             []string  `json:"arbiterPublicKeys"`
 	Collector                     Collector `json:"collector"`
 }
 
-const (
-	defaultStaticSaleBatchBlocks     = 16
-	defaultStreamSeedSaleBatchBlocks = 64
-)
-
-// Settings is the settings.json document. Port is resettable; the network
+// Settings is the settings/overrides.json document. Port is resettable; the network
 // identity lives in info.json.
 type Settings struct {
 	Version              int            `json:"version"`
@@ -145,7 +141,7 @@ type Settings struct {
 	FeeRateSatoshisPerKb int64          `json:"feeRateSatoshisPerKb"`
 	Scheduler            Scheduler      `json:"scheduler"`
 	Services             Services       `json:"services"`
-	DomainServers        []DomainServer `json:"domainServers,omitempty"`
+	DomainServers        []DomainServer `json:"domainServers"`
 	Server               ServerDefaults `json:"server"`
 }
 
@@ -181,7 +177,7 @@ func NewRootID() (string, error) {
 	return "r_" + hex.EncodeToString(b[:]), nil
 }
 
-// Store manages one data directory's info.json + settings.json.
+// Store manages one data directory's info.json + settings/overrides.json.
 type Store struct {
 	mu           sync.Mutex
 	dir          string
@@ -197,7 +193,7 @@ func New(dir string) *Store {
 	return &Store{
 		dir:          dir,
 		infoPath:     filepath.Join(dir, "vault", "info.json"),
-		settingsPath: filepath.Join(dir, "background", "settings.json"),
+		settingsPath: datadir.SettingsPath(dir),
 	}
 }
 
@@ -207,7 +203,7 @@ func (s *Store) Dir() string { return s.dir }
 // InfoPath returns the info.json path (for diagnostics).
 func (s *Store) InfoPath() string { return s.infoPath }
 
-// SettingsPath returns the settings.json path (for diagnostics).
+// SettingsPath returns the settings/overrides.json path (for diagnostics).
 func (s *Store) SettingsPath() string { return s.settingsPath }
 
 // writeFileAtomic writes a 0600 temporary file, closes it, then replaces the target
@@ -305,10 +301,10 @@ func validateInfo(in *Info) error {
 
 func validateSettings(st *Settings) error {
 	if st.Version != SettingsVersion {
-		return fmt.Errorf("settings.json 版本不受支持: %d", st.Version)
+		return fmt.Errorf("settings/overrides.json 版本不受支持: %d", st.Version)
 	}
 	if st.Revision < 0 {
-		return errors.New("settings.json revision 非法")
+		return errors.New("settings/overrides.json revision 非法")
 	}
 	if !validPort(st.Port) {
 		return errors.New("端口无效")
@@ -392,16 +388,17 @@ func validateCollector(c *Collector) error {
 }
 
 func defaultsCollector(network string) Collector {
+	early, interval, base, capMs := settingsdefaults.CollectorIntervals(network)
 	return Collector{
 		Collectors: []CollectorEntry{{
 			ID: "official", Name: "官方",
 			Endpoint: servicecatalog.CollectorEndpoint(network),
 			Enabled:  settingsdefaults.CollectorEnabled(network),
 		}},
-		EarlyTriggerCount: 1001,
-		SubmitIntervalMs:  3600000,
-		RetryBaseMs:       30000,
-		RetryCapMs:        3600000,
+		EarlyTriggerCount: early,
+		SubmitIntervalMs:  interval,
+		RetryBaseMs:       base,
+		RetryCapMs:        capMs,
 	}
 }
 
@@ -418,14 +415,15 @@ func NewCollectorID() (string, error) {
 // 缺省值统一来源于 keymaster-settings.json（main/test 分开保存）。
 func defaultsSettings(network string) *Settings {
 	price, blockPrice := settingsdefaults.ServerDefaultPrices(network)
+	batch, streamBatch := settingsdefaults.BatchSizes(network)
 	maxPrice, poolBlocks, totalSeats, floatingSeats, requestTimeoutMs := settingsdefaults.Scheduler(network)
 	return &Settings{
 		Version:              SettingsVersion,
 		Revision:             0,
 		Port:                 DefaultPort,
-		Theme:                "system",
-		ApplicationOpenMode:  "iframe",
-		Language:             "system",
+		Theme:                settingsdefaults.Daemon().Theme,
+		ApplicationOpenMode:  settingsdefaults.ApplicationOpenMode(network),
+		Language:             settingsdefaults.Daemon().Language,
 		WOCAPIKey:            "",
 		FeeRateSatoshisPerKb: settingsdefaults.FeeRateSatoshisPerKb(network),
 		Scheduler: Scheduler{
@@ -447,14 +445,14 @@ func defaultsSettings(network string) *Settings {
 		Server: ServerDefaults{
 			DefaultSeedPriceSatoshis:      price,
 			DefaultFullBlockPriceSatoshis: blockPrice,
-			MaxBlocksPerBatch:             defaultStaticSaleBatchBlocks,
-			StreamSeedMaxBlocksPerBatch:   defaultStreamSeedSaleBatchBlocks,
+			MaxBlocksPerBatch:             batch,
+			StreamSeedMaxBlocksPerBatch:   streamBatch,
 			Collector:                     defaultsCollector(network),
 		},
 	}
 }
 
-// Init creates info.json + settings.json for a fresh wallet identity. It
+// Init creates info.json + settings/overrides.json for a fresh wallet identity. It
 // refuses to overwrite existing files so a half-failed init never looks
 // complete.
 func (s *Store) Init(network, publicKeyHex, networkAuthHex string) error {
@@ -511,8 +509,7 @@ func (s *Store) Init(network, publicKeyHex, networkAuthHex string) error {
 	return nil
 }
 
-// Load reads and validates both files. Missing, corrupt, unknown-version or
-// half-initialized state is an error, never treated as a fresh install.
+// Load requires wallet identity. Missing overrides use the embedded defaults.
 func (s *Store) Load() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -529,13 +526,14 @@ func (s *Store) Load() error {
 	if err := validateInfo(&info); err != nil {
 		return err
 	}
+	file := settingsFile{Version: SettingsVersion}
 	settingsRaw, err := os.ReadFile(s.settingsPath)
-	if err != nil {
-		return fmt.Errorf("读取 settings.json 失败: %w", err)
-	}
-	var file settingsFile
-	if err := json.Unmarshal(settingsRaw, &file); err != nil {
-		return fmt.Errorf("读取用户设置: %w", err)
+	if err == nil {
+		if err := json.Unmarshal(settingsRaw, &file); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 	settings := defaultsSettings(info.BsvNetwork)
 	settings.Version = file.Version
@@ -636,18 +634,18 @@ func (s *Store) UpdateInfo(expectedRevision int64, fn func(*Info) error) (Info, 
 // and persists. It never fills defaults: the copy starts from the current
 // valid state, so an explicitly provided zero value stays invalid instead of
 // being masked by a default. Defaults are only filled on Load for old files.
-func (s *Store) UpdateSettings(expectedRevision int64, fn func(*Settings) error) (Settings, error) {
-	return s.editSettings(expectedRevision, false, fn)
+func (s *Store) UpdateSettings(expectedRevision int64, patch any, fn func(*Settings) error) (Settings, error) {
+	return s.editSettings(expectedRevision, patch, fn)
 }
 
-func (s *Store) editSettings(expectedRevision int64, reset bool, fn func(*Settings) error) (Settings, error) {
+func (s *Store) editSettings(expectedRevision int64, patch any, fn func(*Settings) error) (Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.info == nil || s.settings == nil {
 		return Settings{}, errors.New("appconfig: 尚未加载")
 	}
 	if expectedRevision != s.settings.Revision {
-		return Settings{}, fmt.Errorf("settings.json 已被更新（期望 revision %d，当前 %d），请刷新后重试", expectedRevision, s.settings.Revision)
+		return Settings{}, fmt.Errorf("settings/overrides.json 已被更新（期望 revision %d，当前 %d），请刷新后重试", expectedRevision, s.settings.Revision)
 	}
 	raw, _ := json.Marshal(s.settings)
 	var next Settings
@@ -661,8 +659,8 @@ func (s *Store) editSettings(expectedRevision int64, reset bool, fn func(*Settin
 		return Settings{}, err
 	}
 	var overrides settingsdefaults.Overrides
-	if !reset {
-		before, err := settingsdefaults.Fields(s.settings)
+	if patch != nil {
+		selected, err := settingsdefaults.Fields(patch)
 		if err != nil {
 			return Settings{}, err
 		}
@@ -670,7 +668,12 @@ func (s *Store) editSettings(expectedRevision int64, reset bool, fn func(*Settin
 		if err != nil {
 			return Settings{}, err
 		}
-		overrides = s.overrides.Changed(before, after)
+		before, err := settingsdefaults.Fields(s.settings)
+		if err != nil {
+			return Settings{}, err
+		}
+		// Protocol DTOs omit emptied lists. Preserve these changes as well.
+		overrides = s.overrides.Changed(before, after).Apply(selected, after)
 		delete(overrides, "version")
 		delete(overrides, "revision")
 	}
@@ -689,7 +692,7 @@ func (s *Store) editSettings(expectedRevision int64, reset bool, fn func(*Settin
 // ResetSettings restores ordinary parameters to defaults (port included) and
 // bumps revision. Identity and business data are untouched.
 func (s *Store) ResetSettings(expectedRevision int64) (Settings, error) {
-	return s.editSettings(expectedRevision, true, func(next *Settings) error {
+	return s.editSettings(expectedRevision, nil, func(next *Settings) error {
 		fresh := defaultsSettings(s.info.BsvNetwork)
 		// Preserve nothing except the fact that a reset happened: all
 		// ordinary parameters return to defaults.
@@ -701,28 +704,9 @@ func (s *Store) ResetSettings(expectedRevision int64) (Settings, error) {
 
 // SetDefaultsPrices updates server default prices through the unified path.
 func (s *Store) SetDefaultsPrices(expectedRevision int64, seedPrice, blockPrice string) (Settings, error) {
-	return s.UpdateSettings(expectedRevision, func(next *Settings) error {
+	return s.UpdateSettings(expectedRevision, map[string]any{"server": map[string]any{"defaultSeedPriceSatoshis": seedPrice, "defaultFullBlockPriceSatoshis": blockPrice}}, func(next *Settings) error {
 		next.Server.DefaultSeedPriceSatoshis = seedPrice
 		next.Server.DefaultFullBlockPriceSatoshis = blockPrice
-		return nil
-	})
-}
-
-// SetCollectors replaces the collector target list through the unified path.
-func (s *Store) SetCollectors(expectedRevision int64, entries []CollectorEntry) (Settings, error) {
-	return s.UpdateSettings(expectedRevision, func(next *Settings) error {
-		next.Server.Collector.Collectors = append([]CollectorEntry(nil), entries...)
-		return nil
-	})
-}
-
-// SetCollectorIntervals updates collector task interval parameters.
-func (s *Store) SetCollectorIntervals(expectedRevision int64, early int, intervalMs, retryBaseMs, retryCapMs int64) (Settings, error) {
-	return s.UpdateSettings(expectedRevision, func(next *Settings) error {
-		next.Server.Collector.EarlyTriggerCount = early
-		next.Server.Collector.SubmitIntervalMs = intervalMs
-		next.Server.Collector.RetryBaseMs = retryBaseMs
-		next.Server.Collector.RetryCapMs = retryCapMs
 		return nil
 	})
 }

@@ -46,7 +46,7 @@ km info [--api URL]            # 网络、锁定、地址/二维码、余额（�
 km get <seedhashhex> [--api URL]  # 提交任务并显示进度；断开只停显示，后台继续；取消用 km get --cancel <seed>
 ```
 
-旧入口（`km <seed>`、`-server`、`-out`、`-admin`、`-config` 等）已退役，统一走后台 HTTP API（`--api`，默认读本机 `settings.json` 端口连 `127.0.0.1`）。后台不可连接时明确退出，不隐启第二个后台。远程访问由用户反向代理与认证负责，远程解锁请用 HTTPS。本轮不内置额外远程认证协议。
+旧入口（`km <seed>`、`-server`、`-out`、`-admin`、`-config` 等）已退役，统一走后台 HTTP API（`--api`，默认读本机 `settings/overrides.json` 端口连 `127.0.0.1`）。后台不可连接时明确退出，不隐启第二个后台。远程访问由用户反向代理与认证负责，远程解锁请用 HTTPS。本轮不内置额外远程认证协议。
 
 ## 下载执行与重新下载
 
@@ -86,7 +86,7 @@ manager 无持久化、恢复、交易审批或冲突取证。实例销毁丢弃
 systemd 部署模板与凭据流程见 `deploy/README.md`；运维注意事项见
 `BSV8_Engineering/docs/keymaster.cc-cli/运维与部署.md`。
 
-首次运行（数据目录无 `vault/key.json`、`vault/info.json`、`background/settings.json`）先启动 `km daemon`，再用浏览器打开其输出地址完成初始化：新建 key 或导入纯 KeyHold → 设置密码 → 最后选择网络（`test`/`main`）→ 完整校验后持久化（`key.json` 只存纯 KeyHold）；终端 `km init` 已退役。systemd 只启动 `km daemon`，密码只经 `km unlock`（终端隐藏输入）或 Web 页面提交，不存参数/环境/配置/systemd 凭据。
+首次运行（数据目录无 `vault/key.json`、`vault/info.json`）先启动 `km daemon`，再用浏览器打开其输出地址完成初始化：新建 key 或导入纯 KeyHold → 设置密码 → 最后选择网络（`test`/`main`）→ 完整校验后持久化（`key.json` 只存纯 KeyHold）；终端 `km init` 已退役。systemd 只启动 `km daemon`，密码只经 `km unlock`（终端隐藏输入）或 Web 页面提交，不存参数/环境/配置/systemd 凭据。
 
 ## 配置（新布局）
 
@@ -94,11 +94,11 @@ systemd 部署模板与凭据流程见 `deploy/README.md`；运维注意事项�
 |---|---|---|
 | `vault/key.json` | 官方纯 KeyHold 文档（0600） | 保留 |
 | `vault/info.json` | 网络、公钥、网络绑定、售卖根列表、默认下载根 ID（`version`+`revision`，网络身份禁普通改） | 保留 |
-| `background/settings.json` | 端口、主题、语言、缺省价格、调度等普通参数（`version`+`revision`） | 重置 |
+| `settings/overrides.json` | 端口、主题、语言、缺省价格、调度等普通参数（`version`+`revision`） | 重置 |
 | 业务数据 | 任务、账本、会话、恢复证据、索引 | 不受影响 |
 
 - 目录默认 `~/.km`（0600/0700），系统服务建议 `/var/lib/km`，支持 `--data-dir` 显式指定。
-- `info.json`/`settings.json` 统一经模块读写：读取最新→改字段→补缺省→完整校验→原子持久化→发布；后台串行更新，版本号拒绝旧页覆盖；损坏/未知版本/半套文件不作首次安装；写失败不报成功。
+- `info.json`/`settings/overrides.json` 统一经模块读写：读取最新→改字段→补缺省→完整校验→原子持久化→发布；后台串行更新，版本号拒绝旧页覆盖；损坏/未知版本/半套文件不作首次安装；写失败不报成功。
 - 端口可重置，恢复出厂回默认，后台重启生效。`admin.apiKey`/token 已删除，无登录页。
 - `key.json` 只在 Web 初始化写入；密码不持久化、不进日志/浏览器存储；解锁串行防重复 KDF；重启需重解锁。
 - 网络（`bsvNetwork`）最后选择并绑定；WOC 端点由网络推导。
@@ -121,7 +121,7 @@ systemd 部署模板与凭据流程见 `deploy/README.md`；运维注意事项�
 |---|---|
 | `vault/key.json` | 纯 KeyHold（0600） |
 | `vault/info.json` | 网络身份 + 售卖根 + 默认下载根 |
-| `background/settings.json` | 普通参数（端口/主题/语言/价格/调度） |
+| `settings/overrides.json` | 普通参数（端口/主题/语言/价格/调度） |
 | `download/<seed-hash>/` | 下载/账本/付款日志/staging/组装状态/调度器快照 |
 | `download/unresolved/` | 未决资金历史 |
 | `sell/catalog.sqlite` | Sell 共用内容索引，按 root_id 隔离；SQLite 直接放所属插件根目录 |
@@ -201,7 +201,7 @@ BitFS 买卖和调度执行从相邻的 `../keymaster.cc-bitfs` 编译。后台�
 | `internal/transport` | BitFS 传输：`/bitfs/wire/1.0.0` + uvarint 分帧（与浏览器同一协议），卖方拨号/买方接流 |
 | `internal/signal` | 浏览器 WebRTC 信令：`bsv8.webrtc.signal.v1` 收件箱消息 ↔ interconnect Envelope，会话 ID 与 PeerId 派生 |
 | `internal/daemon` | 后台唯一管理者：状态机、HTTP API（无 token）、解锁、余额、售卖根、文件、定价、下载任务、采集上报、Web 嵌入 |
-| `internal/apiclient` | CLI HTTP 客户端：`--api` 优先，否则读本机 `settings.json` 端口 |
+| `internal/apiclient` | CLI HTTP 客户端：`--api` 优先，否则读本机 `settings/overrides.json` 端口 |
 | `web/` | Vite+React 管理界面（概览/售卖/下载/文件/采集/设置，中英日三语，主题跟随系统或设置）；发布 `dist/` 经 `web/embed.go` 进二进制 |
 
 后台解锁后自动开始多根售卖（需求发现→报价→交付，`rootID+相对路径` 身份，会话绑定原目录）；`km get` 提交任务默认落入默认下载根。关池由卖方广播，买方只按 txid 观察；付款不逐笔上链。

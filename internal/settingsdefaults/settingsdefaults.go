@@ -93,28 +93,70 @@ type networkDefaults struct {
 	ChainFee   chainFee   `json:"chainFee"`
 	Woc        woc        `json:"woc"`
 	Msfile     msfile     `json:"msfile"`
-	Cli        struct {
-		FeeRateSatoshisPerKb int64 `json:"feeRateSatoshisPerKb"`
-		ServerDefaultPrices  struct {
+	Connect    struct {
+		ApplicationOpenMode string `json:"applicationOpenMode"`
+	} `json:"connect"`
+	Cli struct {
+		MaxBlocksPerBatch           uint64 `json:"maxBlocksPerBatch"`
+		StreamSeedMaxBlocksPerBatch uint64 `json:"streamSeedMaxBlocksPerBatch"`
+		FeeRateSatoshisPerKb        int64  `json:"feeRateSatoshisPerKb"`
+		ServerDefaultPrices         struct {
 			SeedPriceSatoshis      string `json:"seedPriceSatoshis"`
 			FullBlockPriceSatoshis string `json:"fullBlockPriceSatoshis"`
 		} `json:"serverDefaultPrices"`
 		Collector struct {
-			Enabled bool `json:"enabled"`
+			Enabled           bool  `json:"enabled"`
+			EarlyTriggerCount int   `json:"earlyTriggerCount"`
+			SubmitIntervalMs  int64 `json:"submitIntervalMs"`
+			RetryBaseMs       int64 `json:"retryBaseMs"`
+			RetryCapMs        int64 `json:"retryCapMs"`
 		} `json:"collector"`
 	} `json:"cli"`
 }
 
-func byNetwork(network string) networkDefaults {
-	var catalog map[string]networkDefaults
+type daemonDefaults struct {
+	Port     int    `json:"port"`
+	Theme    string `json:"theme"`
+	Language string `json:"language"`
+}
+
+var catalog struct {
+	Daemon daemonDefaults  `json:"daemon"`
+	Main   networkDefaults `json:"main"`
+	Test   networkDefaults `json:"test"`
+}
+
+func init() {
 	if err := json.Unmarshal(source, &catalog); err != nil {
 		panic(err)
 	}
-	selected, ok := catalog[network]
-	if !ok {
+}
+
+func Daemon() daemonDefaults { return catalog.Daemon }
+
+func byNetwork(network string) networkDefaults {
+	switch network {
+	case "main":
+		return catalog.Main
+	case "test":
+		return catalog.Test
+	default:
 		panic(fmt.Sprintf("settings defaults need explicit main/test network, got %q", network))
 	}
-	return selected
+}
+
+func ApplicationOpenMode(network string) string {
+	return byNetwork(network).Connect.ApplicationOpenMode
+}
+
+func BatchSizes(network string) (uint64, uint64) {
+	c := byNetwork(network).Cli
+	return c.MaxBlocksPerBatch, c.StreamSeedMaxBlocksPerBatch
+}
+
+func CollectorIntervals(network string) (int, int64, int64, int64) {
+	c := byNetwork(network).Cli.Collector
+	return c.EarlyTriggerCount, c.SubmitIntervalMs, c.RetryBaseMs, c.RetryCapMs
 }
 
 // FeeRateSatoshisPerKb returns CLI miner fee default for network.

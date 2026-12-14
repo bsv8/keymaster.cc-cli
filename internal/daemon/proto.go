@@ -95,7 +95,7 @@ func settingsDTO(s appconfig.Settings) kmapi.Settings {
 // collectorEntriesToApp 把协议采集器条目翻回磁盘类型。Name/Endpoint 的
 // 缺失与空字符串都落为 ""；空列表落为 nil，与当前整份替换语义一致。
 func collectorEntriesToApp(in []kmapi.CollectorEntry) []appconfig.CollectorEntry {
-	if len(in) == 0 {
+	if in == nil {
 		return nil
 	}
 	out := make([]appconfig.CollectorEntry, 0, len(in))
@@ -160,7 +160,7 @@ func applySettingsUpdate(next *appconfig.Settings, body *kmapi.SettingsUpdate) e
 			next.Server.DefaultFullBlockPriceSatoshis = *body.Server.DefaultFullBlockPriceSatoshis
 		}
 		if body.Server.ArbiterPublicKeys != nil {
-			next.Server.ArbiterPublicKeys = append([]string(nil), body.Server.ArbiterPublicKeys...)
+			next.Server.ArbiterPublicKeys = append([]string{}, body.Server.ArbiterPublicKeys...)
 		}
 		if body.Server.Collector != nil {
 			if body.Server.Collector.Collectors != nil {
