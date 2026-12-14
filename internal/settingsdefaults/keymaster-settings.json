@@ -49,7 +49,7 @@
         "maxFullBlockPriceSatoshis": "0",
         "maxConcurrentDownloads": 1,
         "refundDelayBlocks": 5,
-        "poolBlocks": 4,
+        "poolBlocks": 30,
         "streamSeedPoolBlocks": 32,
         "schedulerTotalSeats": 8,
         "schedulerSeatsPerSeller": 1,
@@ -59,7 +59,7 @@
       },
       "scheduler": {
         "maxFullBlockPriceSatoshis": "0",
-        "poolBlocks": 4,
+        "poolBlocks": 30,
         "totalSeats": 8,
         "floatingSeats": 2,
         "requestTimeoutMs": 5000
@@ -67,7 +67,7 @@
       "seller": {
         "seedPriceSatoshis": "100",
         "fullBlockPriceSatoshis": "100",
-        "maxBlocksPerBatch": 1,
+        "maxBlocksPerBatch": 5,
         "streamSeedMaxBlocksPerBatch": 64,
         "quoteLifetimeSeconds": 300,
         "paymentTimeoutSeconds": 60,
@@ -108,7 +108,7 @@
     },
     "cli": {
       "feeRateSatoshisPerKb": 1000,
-      "maxBlocksPerBatch": 16,
+      "maxBlocksPerBatch": 5,
       "streamSeedMaxBlocksPerBatch": 64,
       "serverDefaultPrices": {
         "seedPriceSatoshis": "10000",
@@ -158,7 +158,7 @@
         "maxFullBlockPriceSatoshis": "0",
         "maxConcurrentDownloads": 1,
         "refundDelayBlocks": 5,
-        "poolBlocks": 4,
+        "poolBlocks": 10,
         "streamSeedPoolBlocks": 32,
         "schedulerTotalSeats": 8,
         "schedulerSeatsPerSeller": 1,
@@ -168,7 +168,7 @@
       },
       "scheduler": {
         "maxFullBlockPriceSatoshis": "0",
-        "poolBlocks": 4,
+        "poolBlocks": 10,
         "totalSeats": 8,
         "floatingSeats": 2,
         "requestTimeoutMs": 5000
@@ -176,7 +176,7 @@
       "seller": {
         "seedPriceSatoshis": "10",
         "fullBlockPriceSatoshis": "10",
-        "maxBlocksPerBatch": 1,
+        "maxBlocksPerBatch": 2,
         "streamSeedMaxBlocksPerBatch": 64,
         "quoteLifetimeSeconds": 300,
         "paymentTimeoutSeconds": 60,
@@ -217,7 +217,7 @@
     },
     "cli": {
       "feeRateSatoshisPerKb": 1000,
-      "maxBlocksPerBatch": 16,
+      "maxBlocksPerBatch": 2,
       "streamSeedMaxBlocksPerBatch": 64,
       "serverDefaultPrices": {
         "seedPriceSatoshis": "100",
