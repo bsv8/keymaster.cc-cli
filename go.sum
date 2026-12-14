@@ -34,10 +34,10 @@ github.com/bsv8/WebLoom/go v0.6.2 h1:k51WY1vVuM88/Q8z3BwcyoCzGeKGgZMOaZn9J9DCMVk
 github.com/bsv8/WebLoom/go v0.6.2/go.mod h1:fPvG3Nl/RPFEYvyOllwSV45anCuD/49f1iEISuCyOkE=
 github.com/bsv8/bitcoin-libp2p v0.3.2 h1:4cSGmB2hSNlzY903sRbxTe2w0DuG4UR5BnByhhk1c0s=
 github.com/bsv8/bitcoin-libp2p v0.3.2/go.mod h1:MqJ6OJVnBEPeBHZuZ5pWPGkUMG8QcBaYZAzYPSe4K0w=
-github.com/bsv8/keymaster.cc-bitfs v0.3.2 h1:5/Dvb4rCdiMKhv7KUb7kkhdjo8QgFOYu7hDNNsnabRg=
-github.com/bsv8/keymaster.cc-bitfs v0.3.2/go.mod h1:qvrm+ken59tetra910V5iaWeRNwu8VHY85o1ud74SRY=
-github.com/bsv8/keymaster.cc-download-scheduler v0.4.1 h1:VegnLvnCRSgpIqNbb/FqNiLARJmWAkWngfy0JMGCaWo=
-github.com/bsv8/keymaster.cc-download-scheduler v0.4.1/go.mod h1:pKsznjt7kretRmV/RVu0V3LxqIsaZZWB60KILOgp4bs=
+github.com/bsv8/keymaster.cc-bitfs v0.3.4 h1:IcnhI44+X41CbRk7d9MOOA9fGPQx+DJp7jfoH26bjqE=
+github.com/bsv8/keymaster.cc-bitfs v0.3.4/go.mod h1:ViHj4cs0zxOfwo4sR+yq+vL5ZNXfrndxvFSmIsj0WXw=
+github.com/bsv8/keymaster.cc-download-scheduler v0.4.2 h1:2qAm5dCic7dHmhedG98xTxefMk35EsJRz+ELwANcNww=
+github.com/bsv8/keymaster.cc-download-scheduler v0.4.2/go.mod h1:pKsznjt7kretRmV/RVu0V3LxqIsaZZWB60KILOgp4bs=
 github.com/bsv8/keymaster.cc-utxo-manager v0.7.0 h1:z/T1O51UglrytpSPtMjcsUl3VQ1NpklW+WsC3ERJz2M=
 github.com/bsv8/keymaster.cc-utxo-manager v0.7.0/go.mod h1:JcVOMpYdmaPadkqEbWvCazQItxVFmw46cYBBlBDPc6g=
 github.com/canonical/go-sp800.90a-drbg v0.0.0-20210314144037-6eeb1040d6c3 h1:oe6fCvaEpkhyW3qAicT0TnGtyht/UrgvOwMcEgLb7Aw=
