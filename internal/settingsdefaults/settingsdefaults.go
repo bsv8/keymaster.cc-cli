@@ -40,11 +40,9 @@ type readConcurrency struct {
 	MediaBlockReadConcurrency  int `json:"mediaBlockReadConcurrency"`
 	GlobalSeedReadConcurrency  int `json:"globalSeedReadConcurrency"`
 	GlobalBlockReadConcurrency int `json:"globalBlockReadConcurrency"`
-	GlobalStatConcurrency      int `json:"globalStatConcurrency"`
 }
 
 type buyer struct {
-	BuyerAutoPurchaseEnabled  bool   `json:"buyerAutoPurchaseEnabled"`
 	MaxFullBlockPriceSatoshis string `json:"maxFullBlockPriceSatoshis"`
 	MaxConcurrentDownloads    int    `json:"maxConcurrentDownloads"`
 	RefundDelayBlocks         int    `json:"refundDelayBlocks"`

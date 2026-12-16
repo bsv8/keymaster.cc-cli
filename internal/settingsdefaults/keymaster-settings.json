@@ -44,11 +44,9 @@
       "readConcurrency": {
         "mediaBlockReadConcurrency": 2,
         "globalSeedReadConcurrency": 4,
-        "globalBlockReadConcurrency": 8,
-        "globalStatConcurrency": 4
+        "globalBlockReadConcurrency": 8
       },
       "buyer": {
-        "buyerAutoPurchaseEnabled": false,
         "maxFullBlockPriceSatoshis": "0",
         "maxConcurrentDownloads": 1,
         "refundDelayBlocks": 5,
@@ -153,11 +151,9 @@
       "readConcurrency": {
         "mediaBlockReadConcurrency": 2,
         "globalSeedReadConcurrency": 4,
-        "globalBlockReadConcurrency": 8,
-        "globalStatConcurrency": 4
+        "globalBlockReadConcurrency": 8
       },
       "buyer": {
-        "buyerAutoPurchaseEnabled": false,
         "maxFullBlockPriceSatoshis": "0",
         "maxConcurrentDownloads": 1,
         "refundDelayBlocks": 5,

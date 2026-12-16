@@ -30,7 +30,7 @@ go build -o km ./cmd/km
 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o km ./cmd/km
 ```
 
-协议 SDK 使用正式 `github.com/bsv8/BitFSProtocol v0.6.0`，
+协议 SDK 使用正式 `github.com/bsv8/BitFSProtocol v0.7.2`，
 包含买方本地付款证据 API（`BuyerPoolEvidence.latestBuyerPayment`、`buyer.InspectPool`）。
 网络层使用正式 `github.com/bsv8/bitcoin-libp2p v0.3.2`。
 SSP V1 免费报文仍使用 `/ssp/1.0.0`，使用正式 `github.com/bsv8/SatSubscriptionProtocol v0.4.1`。
@@ -182,7 +182,7 @@ TS 单元测试和外围模拟位于 `test/shared/download-scheduler/`。
 
 ## 存储与卖方基础
 
-BitFS 买卖和调度执行从相邻的 `../keymaster.cc-bitfs` 编译。后台装配已有钱包、共享根目录和连接，直接构建时需要该相邻仓。
+BitFS 买卖使用正式模块 `github.com/bsv8/keymaster.cc-bitfs v0.3.5`。后台装配已有钱包、共享根目录和连接。静态文件和直播节点均按每 256 KiB 的单价折算尾块价格，向上取整到聪。
 
 | 包 | 用途 |
 | --- | --- |

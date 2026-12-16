@@ -12,8 +12,8 @@ github.com/bits-and-blooms/bitset v1.20.0 h1:2F+rfL86jE2d/bmw7OhqUg2Sj/1rURkBn3M
 github.com/bits-and-blooms/bitset v1.20.0/go.mod h1:7hO7Gc7Pp1vODcmWvKMRA9BNmbv6a/7QIWpPxHddWR8=
 github.com/bsv-blockchain/go-sdk v1.7.2 h1:AKJaeDOzcIqcLgEG/i5ksi6/StQsFEsGSZrIgHBRMzc=
 github.com/bsv-blockchain/go-sdk v1.7.2/go.mod h1:NtCYkU9NX/D8wzdN+9zGUtl2Rpdp+Zk5Uhyd0Aww+/c=
-github.com/bsv8/BitFSProtocol v0.7.0 h1:z2uuJtRWK1iyDX7O5lkJ08OEbyEMJErKbIdFna8T7Yo=
-github.com/bsv8/BitFSProtocol v0.7.0/go.mod h1:Z0+pgwzV3bhO1r6FUflWJpdT6gQ3HndvGShHqBApX0Y=
+github.com/bsv8/BitFSProtocol v0.8.0 h1:9p5fircAE6d6tuFpoTwiIMbLHGyDARACmI9E93OpaIs=
+github.com/bsv8/BitFSProtocol v0.8.0/go.mod h1:Z0+pgwzV3bhO1r6FUflWJpdT6gQ3HndvGShHqBApX0Y=
 github.com/bsv8/ChannelProtocol v0.6.0 h1:XuYue6SYAj2P10Ki58Gir6ccUD8RRF5LNyIwPUJwWYE=
 github.com/bsv8/ChannelProtocol v0.6.0/go.mod h1:4bfggFR9kvvofFLsiGqwTzKs/b+3KCNdIQWD36M9jNY=
 github.com/bsv8/KeyHold/go/v2 v2.1.0 h1:jXWOFfz6vBUBFcYs/cr/LdvbgSzibccBkvm9my3BuLU=
@@ -34,10 +34,10 @@ github.com/bsv8/WebLoom/go v0.6.2 h1:k51WY1vVuM88/Q8z3BwcyoCzGeKGgZMOaZn9J9DCMVk
 github.com/bsv8/WebLoom/go v0.6.2/go.mod h1:fPvG3Nl/RPFEYvyOllwSV45anCuD/49f1iEISuCyOkE=
 github.com/bsv8/bitcoin-libp2p v0.3.2 h1:4cSGmB2hSNlzY903sRbxTe2w0DuG4UR5BnByhhk1c0s=
 github.com/bsv8/bitcoin-libp2p v0.3.2/go.mod h1:MqJ6OJVnBEPeBHZuZ5pWPGkUMG8QcBaYZAzYPSe4K0w=
-github.com/bsv8/keymaster.cc-bitfs v0.3.4 h1:IcnhI44+X41CbRk7d9MOOA9fGPQx+DJp7jfoH26bjqE=
-github.com/bsv8/keymaster.cc-bitfs v0.3.4/go.mod h1:ViHj4cs0zxOfwo4sR+yq+vL5ZNXfrndxvFSmIsj0WXw=
-github.com/bsv8/keymaster.cc-download-scheduler v0.4.2 h1:2qAm5dCic7dHmhedG98xTxefMk35EsJRz+ELwANcNww=
-github.com/bsv8/keymaster.cc-download-scheduler v0.4.2/go.mod h1:pKsznjt7kretRmV/RVu0V3LxqIsaZZWB60KILOgp4bs=
+github.com/bsv8/keymaster.cc-bitfs v0.4.0 h1:D3LdaHPUoVXO1xuKZRQvUEo6LSNM+0jiNhUjUCa2Brk=
+github.com/bsv8/keymaster.cc-bitfs v0.4.0/go.mod h1:xvmFb4Z9MmxVYckyVKk0OKEse6mhKStQo0fJciwdGcE=
+github.com/bsv8/keymaster.cc-download-scheduler v0.5.0 h1:z+sxnbWGQMxRkLIOqX6iDoah0N5ZLunG9lns/Dde1wk=
+github.com/bsv8/keymaster.cc-download-scheduler v0.5.0/go.mod h1:pKsznjt7kretRmV/RVu0V3LxqIsaZZWB60KILOgp4bs=
 github.com/bsv8/keymaster.cc-utxo-manager v0.7.0 h1:z/T1O51UglrytpSPtMjcsUl3VQ1NpklW+WsC3ERJz2M=
 github.com/bsv8/keymaster.cc-utxo-manager v0.7.0/go.mod h1:JcVOMpYdmaPadkqEbWvCazQItxVFmw46cYBBlBDPc6g=
 github.com/canonical/go-sp800.90a-drbg v0.0.0-20210314144037-6eeb1040d6c3 h1:oe6fCvaEpkhyW3qAicT0TnGtyht/UrgvOwMcEgLb7Aw=
