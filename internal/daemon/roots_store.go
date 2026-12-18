@@ -9,6 +9,7 @@ import (
 
 	"github.com/bsv8/keymaster.cc-cli/internal/appconfig"
 	"github.com/bsv8/keymaster.cc-cli/internal/catalog"
+	clidb "github.com/bsv8/keymaster.cc-cli/internal/database"
 	"github.com/bsv8/keymaster.cc-cli/internal/datadir"
 	"github.com/bsv8/keymaster.cc-cli/internal/pricing"
 )
@@ -28,14 +29,15 @@ type rootsManager struct {
 	layout   datadir.Layout
 	store    *appconfig.Store
 	roots    map[string]*rootHandle
+	sharedDB *clidb.DB
 	database *catalog.Database
 	// inflight counts live seller sessions bound to each root. A deleted
 	// root keeps its catalog open until its sessions drain, then is reaped.
 	inflight map[string]int
 }
 
-func newRootsManager(layout datadir.Layout, store *appconfig.Store) *rootsManager {
-	return &rootsManager{layout: layout, store: store, roots: map[string]*rootHandle{}, inflight: map[string]int{}}
+func newRootsManager(layout datadir.Layout, store *appconfig.Store, sharedDB *clidb.DB) *rootsManager {
+	return &rootsManager{layout: layout, store: store, sharedDB: sharedDB, roots: map[string]*rootHandle{}, inflight: map[string]int{}}
 }
 
 func (m *rootsManager) rootDir(id string) string {
@@ -50,7 +52,7 @@ func (m *rootsManager) openOne(ctx context.Context, r appconfig.Root, seedPrice,
 		return h
 	}
 	if m.database == nil {
-		db, err := catalog.OpenDatabase(ctx, filepath.Join(m.layout.SellDir, "catalog.sqlite"))
+		db, err := catalog.NewDatabase(ctx, m.sharedDB)
 		if err != nil {
 			h.err = err.Error()
 			return h

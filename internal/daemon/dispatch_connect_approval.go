@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
+	"github.com/bsv8/keymaster.cc-cli/connectenvelope"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 )
 
@@ -27,6 +28,7 @@ func (d *Daemon) sweepExpiredApprovals() {
 				AppKey: appKey, Origin: a.Origin,
 				Kind: "timed-out", Method: a.Method, Detail: a.ID,
 			})
+			d.finishActivityByApproval(a, "canceled", map[string]any{"errorCode": "timeout", "decision": "timed-out"})
 		}
 	}
 	if len(swept) > 0 {
@@ -80,27 +82,39 @@ func (d *Daemon) connectSnapshot() map[string]any {
 	}
 }
 
-// hasAutoPermission 查询对应操作的自动许可。
-// 存储不可用时返回 error，调用方必须阻断并报 INTERNAL，不得按无许可继续自动执行。
-func (d *Daemon) hasAutoPermission(appKey, method string) (bool, *kmapi.ErrorDetail) {
-	if !connect.IsApprovalMethod(method) {
+// autoAllowed 为 CLI 授权策略（与浏览器钱包对齐）：
+// identity/cipher 固定自动；intent 仅在永久开关开启且严格分类已知时自动；
+// payment 永远人工（无不限额永久付款）。
+func (d *Daemon) autoAllowed(auth connect.Auth, method string, snap map[string]any, attachments map[string][]byte) (bool, *kmapi.ErrorDetail) {
+	switch method {
+	case "identity.get", "cipher.encrypt", "cipher.decrypt":
+		return true, nil
+	case "intent.sign":
+		if connect.ApplicationKey(auth.AppPublicKeyHex) == "" {
+			return false, errDetail(kmapi.ErrBadRequest, "verified App identity required")
+		}
+		has, err := d.connectMgr.Permissions().Has(auth.AppPublicKeyHex, method)
+		if err != nil {
+			return false, errDetail(kmapi.ErrInternal, "许可读取失败")
+		}
+		if !has {
+			return false, nil
+		}
+		contentType, _ := snap["contentType"].(string)
+		classification := connectenvelope.ClassifyDomainIntent(contentType, attachments["content"], auth.Network, []string{auth.Origin})
+		return classification.Kind == "known", nil
+	default:
 		return false, nil
 	}
-	if connect.ApplicationKey(appKey) == "" {
-		return false, errDetail(kmapi.ErrBadRequest, "verified App identity required")
-	}
-	has, err := d.connectMgr.Permissions().Has(appKey, method)
-	if err != nil {
-		return false, errDetail(kmapi.ErrInternal, "许可读取失败")
-	}
-	// 付款读取失败必须明确阻断（Has 已返回 error，上已处理）；此处仅返回布尔。
-	return has, nil
 }
 
 // grantAutoPermission 仅在批准时保存自动许可；拒绝/取消不保存。
 // 写入失败返回 INTERNAL，调用方不得显示“已开启自动同意”。
 // 许可与对应历史事件在 AppState 同一锁内一次落盘（原子提交）。
 func (d *Daemon) grantAutoPermission(appKey, origin, method string) *kmapi.ErrorDetail {
+	if method != "intent.sign" {
+		return errDetail(kmapi.ErrBadRequest, "仅意图签名可开启永久签名")
+	}
 	err := d.connectMgr.AppState().GrantWithEvent(appKey, method, connect.HistoryEvent{
 		AppKey: appKey, Origin: origin,
 		Kind: "permission-granted", Method: method, Auto: true,
@@ -134,12 +148,41 @@ func (d *Daemon) revokeAutoPermission(appKey, method string) *kmapi.ErrorDetail 
 }
 
 // recordApprovalHistory 记录审批决定与执行结果，区分人工/自动与业务失败。
+// 同一决定同步回填永久活动操作（按审批 ID 关联，不另建记录）。
 func (d *Daemon) recordApprovalHistory(a connect.Approval, kind string, auto bool, errCode string) {
 	appKey := connect.ApplicationKey(a.AppPublicKeyHex)
 	_, _ = d.connectMgr.History().Append(connect.HistoryEvent{
 		AppKey: appKey, Origin: a.Origin,
 		Kind: kind, Method: a.Method, Auto: auto, ErrorCode: errCode, Detail: a.ID,
 	})
+	facts := map[string]any{}
+	if auto {
+		facts["auto"] = true
+	}
+	if errCode != "" {
+		facts["errorCode"] = errCode
+	}
+	switch kind {
+	case "executed":
+		if a.Method == "payment.pay" {
+			for k, v := range d.paymentSpendFacts(a) {
+				facts[k] = v
+			}
+		}
+		d.finishActivityByApproval(a, "succeeded", facts)
+	case "failed":
+		d.finishActivityByApproval(a, "failed", facts)
+	case "manual-approved":
+		facts["decision"] = "manual-approved"
+		d.finishActivityByApproval(a, "", facts)
+	case "user-canceled":
+		facts["decision"] = "canceled"
+		if errCode == "user-rejected" {
+			d.finishActivityByApproval(a, "rejected", facts)
+		} else {
+			d.finishActivityByApproval(a, "canceled", facts)
+		}
+	}
 }
 
 // validateBusinessParams 校验五类操作请求参数，生成不可被后续请求修改的快照。
@@ -164,8 +207,8 @@ func validateBusinessParams(method string, params map[string]any) (map[string]an
 			return nil, errDetail(kmapi.ErrBadRequest, err.Error())
 		}
 	case "payment.pay":
-		// 付款参数由 parsePaymentPayParams 校验，此处仅检查存在性。
-		if _, _, err := parsePaymentPayParams(cp); err != nil {
+		// 付款参数由请求解析校验（脚本分支或 MAP 协议分支），此处仅检查存在性。
+		if err := validatePaymentRequestParams(cp); err != nil {
 			return nil, errDetail(kmapi.ErrBadRequest, err.Error())
 		}
 	}

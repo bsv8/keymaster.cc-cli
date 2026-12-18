@@ -3,13 +3,15 @@ package daemon
 import (
 	"context"
 	"encoding/hex"
+	"time"
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
-	"github.com/bsv8/keymaster.cc-cli/connectenvelope"
+	"github.com/bsv8/KeymasterConnect/go"
+	domainintent "github.com/bsv8/keymaster.cc-cli/connectenvelope"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 )
 
-// execIdentityGet 执行已批准的身份凭证：复核原授权与生命周期后签名 CBOR 信封 v2。
+// execIdentityGet 自动签发身份凭证：复核原授权与生命周期后签名 通用 CBOR 信封 v1。
 // 信封为 [2, requestId(approvalId), aud, iat, exp, text, pubkeyBytes, projection, network]。
 func (d *Daemon) execIdentityGet(ctx context.Context, a connect.Approval) (any, map[string][]byte, *kmapi.ErrorDetail) {
 	if !d.isInitialized() {
@@ -32,22 +34,8 @@ func (d *Daemon) execIdentityGet(ctx context.Context, a connect.Approval) (any, 
 	if aud != a.Origin {
 		return nil, nil, errDetail(kmapi.ErrBadRequest, "aud 与来源不一致")
 	}
-	iat, ok1 := toInt64Any(params["iat"])
-	exp, ok2 := toInt64Any(params["exp"])
-	if !ok1 || !ok2 || exp <= iat {
-		return nil, nil, errDetail(kmapi.ErrBadRequest, "iat/exp 非法")
-	}
-	text, _ := params["text"].(string)
-	var claims []string
-	if raw, ok := params["claims"]; ok {
-		if arr, ok := raw.([]any); ok {
-			for _, c := range arr {
-				if s, ok := c.(string); ok {
-					claims = append(claims, s)
-				}
-			}
-		}
-	}
+	// 固定身份声明：时间由钱包生成，App 文本与 claim 请求不进入信封、不披露。
+	now := time.Now().Unix()
 	info, _, err := d.store.Snapshot()
 	if err != nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
@@ -69,7 +57,7 @@ func (d *Daemon) execIdentityGet(ctx context.Context, a connect.Approval) (any, 
 	if _, rerr := d.recheckAuthLive(a.AuthorizationID); rerr != nil {
 		return nil, nil, rerr
 	}
-	envelope, sig, resolved, err := connectenvelope.BuildIdentitySigned(priv, a.EnvelopeRequestID(), aud, iat, exp, text, pub, info.BsvNetwork, claims)
+	envelope, sig, resolved, err := connectenvelope.BuildIdentitySigned(priv, a.EnvelopeRequestID(), auth.AppPublicKeyHex, aud, pub, info.BsvNetwork, now, now+300)
 	if err != nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
@@ -85,7 +73,7 @@ func (d *Daemon) execIdentityGet(ctx context.Context, a connect.Approval) (any, 
 	return res, bins, nil
 }
 
-// execIntentSign 执行已批准的意图签名：信封 v2 10 项，内容摘要必须与附件一致。
+// execIntentSign 执行已批准的意图签名：通用信封 v1，内容摘要必须与附件一致。
 func (d *Daemon) execIntentSign(ctx context.Context, a connect.Approval) (any, map[string][]byte, *kmapi.ErrorDetail) {
 	if !d.isInitialized() {
 		return nil, nil, errDetail(kmapi.ErrNotInitialized, "尚未初始化")
@@ -106,12 +94,8 @@ func (d *Daemon) execIntentSign(ctx context.Context, a connect.Approval) (any, m
 	if aud != a.Origin {
 		return nil, nil, errDetail(kmapi.ErrBadRequest, "aud 与来源不一致")
 	}
-	iat, ok1 := toInt64Any(params["iat"])
-	exp, ok2 := toInt64Any(params["exp"])
-	if !ok1 || !ok2 || exp <= iat {
-		return nil, nil, errDetail(kmapi.ErrBadRequest, "iat/exp 非法")
-	}
-	text, _ := params["text"].(string)
+	// 时间与解释由钱包生成，App 文本不进入信封。
+	now := time.Now().Unix()
 	contentType, _ := params["contentType"].(string)
 	// 空字节内容合法（SDK 允许零字节对象）：以键存在性判断缺失，不以长度判断。
 	content, ok := a.ReqBinaries["content"]
@@ -140,7 +124,15 @@ func (d *Daemon) execIntentSign(ctx context.Context, a connect.Approval) (any, m
 	if _, rerr := d.recheckAuthLive(a.AuthorizationID); rerr != nil {
 		return nil, nil, rerr
 	}
-	envelope, sig, err := connectenvelope.BuildIntentSigned(priv, a.EnvelopeRequestID(), aud, iat, exp, text, contentType, content, pub, info.BsvNetwork)
+	classification := domainintent.ClassifyDomainIntent(contentType, content, info.BsvNetwork, []string{auth.Origin})
+	if classification.Kind == "invalid" {
+		return nil, nil, errDetail(kmapi.ErrBadRequest, classification.Reason)
+	}
+	explanation := "Keymaster intent signature"
+	if classification.Kind == "known" {
+		explanation = classification.Explanation
+	}
+	envelope, sig, err := connectenvelope.BuildIntentSigned(priv, a.EnvelopeRequestID(), auth.AppPublicKeyHex, aud, pub, info.BsvNetwork, now, now+300, contentType, content, explanation)
 	if err != nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
@@ -199,8 +191,6 @@ func (d *Daemon) execApprovedBusiness(ctx context.Context, auth connect.Auth, me
 			ReqBinaries:     copyBinaries(attachments),
 		}
 		return d.execCipherApproved(withAuto(ctx), tmp)
-	case "payment.pay":
-		return d.execPaymentAuto(ctx, auth, snap, origin, requestID)
 	default:
 		return nil, nil, errDetail(kmapi.ErrInternal, "未实现")
 	}
@@ -222,61 +212,4 @@ func copyBinaries(m map[string][]byte) map[string][]byte {
 // requestID 透传为审批的原传输请求 ID，供执行关联与排错。
 func (d *Daemon) opConnectPaymentPayWithAuth(ctx context.Context, auth connect.Auth, params map[string]any, origin, requestID string) (any, map[string][]byte, *kmapi.ErrorDetail) {
 	return d.opConnectPaymentPay(ctx, auth, params, origin, requestID)
-}
-
-// execPaymentAuto 为自动许可的付款执行：复用同一冻结路径，随后立即批准并广播，返回最终结果而非 approvalId。
-// 两层幂等保留：clientRequestId 绑定不可变业务申请；ApprovalID 条件转换保证一次执行。
-func (d *Daemon) execPaymentAuto(ctx context.Context, auth connect.Auth, snap map[string]any, origin, requestID string) (any, map[string][]byte, *kmapi.ErrorDetail) {
-	res, _, perr := d.opConnectPaymentPay(WithAppCaller(ctx), auth, snap, origin, requestID)
-	if perr != nil {
-		return nil, nil, perr
-	}
-	// 已存在记录（幂等命中）直接返回最终结果，不新建审批。
-	if m, ok := res.(map[string]any); ok {
-		if _, hasApproval := m["approvalId"]; !hasApproval {
-			return m, nil, nil
-		}
-		approvalID, _ := m["approvalId"].(string)
-		if approvalID == "" {
-			return m, nil, nil
-		}
-		// 自动批准：不经过用户面板，直接终态转换。
-		approval, first, err := d.connectMgr.Queue().Decide(approvalID, "approve")
-		if err != nil || !first {
-			// 已被收敛或重复：按现有记录返回。
-			if cur, ok := d.connectMgr.Queue().Get(approvalID); ok {
-				if cur.Status != "approved" {
-					return map[string]any{"approvalId": cur.ID, "status": cur.Status}, nil, nil
-				}
-				approval = cur
-			} else {
-				return nil, nil, errDetail(kmapi.ErrInternal, "付款审批状态异常")
-			}
-		}
-		// 记录自动批准历史。
-		d.recordApprovalHistory(approval, "auto-approved", true, "")
-		claimed, ok := d.connectMgr.Queue().ClaimExecution(approvalID)
-		if !ok {
-			if res2, bins2, code, msg, ok2 := d.connectMgr.Queue().CompletedResult(approvalID); ok2 {
-				if code != "" {
-					return nil, nil, errDetail(code, msg)
-				}
-				return res2, bins2, nil
-			}
-			return nil, nil, errDetail(kmapi.ErrStateConflict, "审批正在执行")
-		}
-		autoCtx := withAuto(ctx)
-		finalRes, bins, execErr := d.execConnectMethod(autoCtx, claimed)
-		if execErr != nil {
-			d.connectMgr.Queue().StoreError(approvalID, execErr.Code, execErr.Message)
-			d.recordApprovalHistory(approval, "failed", true, execErr.Code)
-			d.publishConnect()
-			return nil, nil, execErr
-		}
-		d.connectMgr.Queue().StoreResult(approvalID, finalRes, bins)
-		d.recordApprovalHistory(approval, "executed", true, "")
-		d.publishConnect()
-		return finalRes, bins, nil
-	}
-	return res, nil, nil
 }

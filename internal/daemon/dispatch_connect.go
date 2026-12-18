@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
+	"github.com/bsv8/KeymasterConnect/go"
 	"github.com/bsv8/keymaster.cc-cli/apppublication"
+	domainintent "github.com/bsv8/keymaster.cc-cli/connectenvelope"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 )
 
@@ -122,6 +124,9 @@ func (d *Daemon) opConnectAuthRevoke(ctx context.Context, p kmapi.ConnectAuthRev
 	if revErr != nil {
 		return nil, errDetail(kmapi.ErrNotFound, revErr.Error())
 	}
+	if store := d.activityStore(); store != nil {
+		_ = store.EndSessionsByApp(key, "revoked", time.Now().UnixMilli())
+	}
 	_, _ = d.connectMgr.History().Append(connect.HistoryEvent{AppKey: key, Kind: "disconnected", Detail: "disconnect-app"})
 	d.publishConnect()
 	return kmapi.Ok{Ok: true}, nil
@@ -160,8 +165,11 @@ func (d *Daemon) opConnectApprovalsDecide(ctx context.Context, p kmapi.ConnectAp
 			return nil, errDetail(kmapi.ErrBadRequest, "审批尚未发布")
 		}
 		if pre.Status == "pending" {
-			if !connect.IsApprovalMethod(pre.Method) {
-				return nil, errDetail(kmapi.ErrBadRequest, "该操作不支持自动许可")
+			if pre.Method != "intent.sign" {
+				return nil, errDetail(kmapi.ErrBadRequest, "仅意图签名可开启永久签名")
+			}
+			if known, _ := pre.Params["intentKnown"].(bool); !known {
+				return nil, errDetail(kmapi.ErrBadRequest, "仅已识别的域名意图可开启永久签名")
 			}
 			var approval connect.Approval
 			var first bool
@@ -398,6 +406,15 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 			return nil, nil, errDetail(kmapi.ErrBadRequest, "参数非法")
 		}
 	}
+	// Web 宿主内部回传：实际发出的结果/事件报文落盘到对应操作（App 无法到达此分支）。
+	if p.Method != nil && *p.Method == "activity.result" {
+		origin := ""
+		if p.Origin != nil {
+			origin = *p.Origin
+		}
+		res, perr := d.handleActivityResult(origin, attachments)
+		return res, nil, perr
+	}
 	// 已审批执行的认领：approvalId 指向已批准的审批，执行一次并返回结果。
 	// 重复认领返回已保存的结果，不重复执行。多页同时批准仅执行一次（条件转换保证）。
 	if p.ApprovalID != nil && *p.ApprovalID != "" && p.Method == nil {
@@ -438,9 +455,41 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		}
 		d.connectMgr.Queue().StoreResult(a.ID, res, binaries)
 		d.recordApprovalHistory(a, "executed", isAuto(ctx), "")
-		// 登录执行成功即建立连接：记录 connected 事件。
+		// 登录证明实际生成时标记签名事实。
+		if store := d.activityStore(); store != nil {
+			if op, ok := store.OperationByApproval(a.ID); ok {
+				if len(binaries["loginEnvelope"]) > 0 {
+					d.markActivityLoginProof(op.ID)
+				}
+			}
+		}
+		// 登录执行成功即建立连接：记录 connected 事件，并回填永久活动会话。
 		if a.Method == "connect.login" {
 			d.recordApprovalHistory(a, "connected", false, "")
+			if store := d.activityStore(); store != nil {
+				if op, ok := store.OperationByApproval(a.ID); ok {
+					resMap, _ := res.(map[string]any)
+					authID, _ := resMap["authorizationId"].(string)
+					netMap, _ := resMap["networkIdentity"].(map[string]any)
+					walletPub, _ := netMap["publicKeyHex"].(string)
+					network, _ := netMap["bsvNetwork"].(string)
+					d.updateActivitySession(op.SessionID, func(s *connect.ActivitySession) {
+						s.Status = "connected"
+						if a.AppPublicKeyHex != "" {
+							s.AppKey = connect.ApplicationKey(a.AppPublicKeyHex)
+						}
+						if authID != "" {
+							s.AuthorizationID = authID
+						}
+						if walletPub != "" {
+							s.WalletPublicKey = walletPub
+						}
+						if network != "" {
+							s.Network = network
+						}
+					})
+				}
+			}
 		}
 		d.publishConnect()
 		return res, binaries, nil
@@ -460,7 +509,7 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 	// launch 由钱包主动启动流程消费一次性令牌：发起即授权，不进入审批队列。
 	// 普通 connect.login 继续走审批，不能借此变成免审批登录。
 	if method == "connect.launch" {
-		return d.execConnectLaunch(ctx, p)
+		return d.execConnectLaunch(ctx, p, attachments)
 	}
 	// 建立连接类方法：每次调用都需用户确认绑定，不做静默自动执行。
 	// 可信来源属于 Receiver 上下文；应用不得自报 origin 冒用他人权限，
@@ -473,16 +522,46 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		if cerr != nil {
 			return nil, nil, errDetail(kmapi.ErrBadRequest, "origin 必须为精确 HTTP(S) origin")
 		}
+		transportReqID := ""
+		if p.RequestID != nil {
+			transportReqID = *p.RequestID
+		}
+		// 永久活动会话：合法登录请求先建会话并把登录本身记为第一条操作。
+		activitySession, sessErr := d.createActivitySession(connect.ActivitySession{
+			Origin: canonical, Status: "establishing",
+		})
+		if sessErr != nil {
+			return nil, nil, errDetail(kmapi.ErrInternal, "活动记录写入失败")
+		}
+		activityOp, opErr := d.beginActivityOperation(activitySession, transportReqID, method, attachments)
+		if opErr != nil {
+			return nil, nil, errDetail(kmapi.ErrInternal, "活动记录写入失败")
+		}
 		paramsMap := map[string]any{}
 		if p.Params != nil {
 			b, _ := json.Marshal(p.Params)
 			_ = json.Unmarshal(b, &paramsMap)
 		}
-		appHex, deploymentID, _, identityErr := d.verifiedConnectSource(paramsMap, canonical)
+		appHex, deploymentID, display, identityErr := d.verifiedConnectSource(paramsMap, canonical)
 		if identityErr != nil {
+			now := time.Now().UnixMilli()
+			d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": "origin_rejected"})
+			d.updateActivitySession(activitySession.ID, func(s *connect.ActivitySession) {
+				s.Status = "failed"
+				s.EndedAt = now
+				s.EndReason = "origin_rejected"
+			})
 			return nil, nil, errDetail(kmapi.ErrOriginRejected, identityErr.Error())
 		}
-		a := d.connectMgr.Queue().CreateFull("", "", method, paramsMap, canonical, nil, appHex, deploymentID, d.deploymentGeneration(canonical))
+		// 来源证明已验证：回填可信 App 身份（失败登录也不挂到未验证名下）。
+		d.updateActivitySession(activitySession.ID, func(s *connect.ActivitySession) {
+			s.AppKey = connect.ApplicationKey(appHex)
+			if display.Name != "" {
+				s.AppName = display.Name
+			}
+		})
+		a := d.connectMgr.Queue().CreateFull("", transportReqID, method, paramsMap, canonical, nil, appHex, deploymentID, d.deploymentGeneration(canonical))
+		d.linkActivityApproval(activityOp.ID, a.ID)
 		d.publishConnect()
 		return map[string]any{"approvalId": a.ID, "status": "pending"}, nil, nil
 	}
@@ -498,6 +577,23 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		if perr != nil {
 			return nil, nil, perr
 		}
+		// 登出优先完成权限撤销：审计记录失败只记日志，不得阻止用户收回权限。
+		activitySession, sessErr := d.resolveCallActivitySession(a)
+		var activityOp connect.ActivityOperation
+		if sessErr != nil {
+			traceActivityFailure("logout activity session failed; revocation continues", sessErr)
+		} else {
+			reqID := ""
+			if p.RequestID != nil {
+				reqID = *p.RequestID
+			}
+			op, opErr := d.beginActivityOperation(activitySession, reqID, method, attachments)
+			if opErr != nil {
+				traceActivityFailure("logout activity operation failed; revocation continues", opErr)
+			} else {
+				activityOp = op
+			}
+		}
 		var logoutErr error
 		d.connectMgr.SerializedAuthChange(func() {
 			logoutErr = d.connectMgr.AuthStore().RevokeByID(authorizationID)
@@ -507,6 +603,12 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		})
 		if logoutErr != nil {
 			return nil, nil, errDetail(kmapi.ErrNotFound, "授权不存在")
+		}
+		if activityOp.ID != "" {
+			d.finishActivityOperation(activityOp, "succeeded", map[string]any{"decision": "logout"})
+		}
+		if store := d.activityStore(); store != nil {
+			_ = store.EndSessionsByAuthorization(authorizationID, "logout", time.Now().UnixMilli())
 		}
 		appKey := connect.ApplicationKey(a.AppPublicKeyHex)
 		_, _ = d.connectMgr.History().Append(connect.HistoryEvent{
@@ -526,23 +628,53 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 	if perr != nil {
 		return nil, nil, perr
 	}
-	_, supported := connectRequirement(method)
-	if !supported {
-		return nil, nil, errDetail(kmapi.ErrInternal, "未实现")
-	}
-	// 统一流程：校验参数生成不可变快照 → 查自动许可 → 无许可建待办，有许可走同一业务路径。
-	paramsSnap := d.paramsMapOf(p)
 	transportReqID := ""
 	if p.RequestID != nil {
 		transportReqID = *p.RequestID
 	}
+	// 永久活动记录：验证后先落盘操作（继承授权所属活动会话），失败停止执行。
+	activitySession, sessErr := d.resolveCallActivitySession(auth)
+	if sessErr != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, "活动记录写入失败")
+	}
+	activityOp, opErr := d.beginActivityOperation(activitySession, transportReqID, method, attachments)
+	if opErr != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, "活动记录写入失败")
+	}
+	_, supported := connectRequirement(method)
+	if !supported {
+		d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": "internal_error"})
+		return nil, nil, errDetail(kmapi.ErrInternal, "未实现")
+	}
+	// 统一流程：校验参数生成不可变快照 → 查自动许可 → 无许可建待办，有许可走同一业务路径。
+	paramsSnap := d.paramsMapOf(p)
 	if connect.IsApprovalMethod(method) {
 		snap, verr := validateBusinessParams(method, paramsSnap)
 		if verr != nil {
+			d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": string(verr.Code)})
 			return nil, nil, verr
 		}
-		hasAuto, aerr := d.hasAutoPermission(auth.AppPublicKeyHex, method)
+		if method == "intent.sign" {
+			contentType, _ := snap["contentType"].(string)
+			classification := domainintent.ClassifyDomainIntent(contentType, attachments["content"], auth.Network, []string{auth.Origin})
+			if classification.Kind == "invalid" {
+				d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": "invalid_request"})
+				return nil, nil, errDetail(kmapi.ErrBadRequest, classification.Reason)
+			}
+			if classification.Kind == "known" {
+				snap["walletExplanation"] = classification.Action + "：" + classification.Explanation
+				snap["intentKnown"] = true
+			} else if classification.Kind == "unknown" && classification.Service != "" {
+				snap["walletExplanation"] = fmt.Sprintf("未知签名 · 目标服务未经验证。应用来源：%s；实际目标：%s；请求内容：%s，%s钱包能够解析请求内容，但无法确认目标服务与当前应用的关系。签署可能产生业务责任。", origin, classification.Service, classification.Action, classification.Explanation)
+				snap["intentKnown"] = false
+			} else {
+				snap["walletExplanation"] = "未知签名，钱包无法判断签署后的业务责任。"
+				snap["intentKnown"] = false
+			}
+		}
+		hasAuto, aerr := d.autoAllowed(auth, method, snap, attachments)
 		if aerr != nil {
+			d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": string(aerr.Code)})
 			return nil, nil, aerr
 		}
 		if hasAuto {
@@ -550,12 +682,14 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 			autoCtx := withAuto(WithAppCaller(ctx))
 			res, bins, perr := d.execApprovedBusiness(autoCtx, auth, method, snap, attachments, origin, transportReqID)
 			if perr != nil {
+				d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": string(perr.Code), "auto": true})
 				d.recordApprovalHistory(connect.Approval{
 					ID:     "",
 					Method: method, Origin: origin, AppPublicKeyHex: auth.AppPublicKeyHex,
 				}, "failed", true, perr.Code)
 				return nil, nil, perr
 			}
+			d.finishActivityOperation(activityOp, "succeeded", map[string]any{"auto": true})
 			d.recordApprovalHistory(connect.Approval{
 				ID:     "",
 				Method: method, Origin: origin, AppPublicKeyHex: auth.AppPublicKeyHex,
@@ -566,10 +700,17 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		}
 		// 无许可：创建待办。付款沿用冻结+持久绑定路径；其余直接建 pending。
 		if method == "payment.pay" {
+			snap["activityOperationId"] = activityOp.ID
 			appCtx := WithAppCaller(ctx)
 			res, _, perr := d.opConnectPaymentPayWithAuth(appCtx, auth, snap, origin, transportReqID)
 			if perr != nil {
+				d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": string(perr.Code)})
 				return nil, nil, perr
+			}
+			if resMap, _ := res.(map[string]any); resMap != nil {
+				if approvalID, _ := resMap["approvalId"].(string); approvalID != "" {
+					d.linkActivityApproval(activityOp.ID, approvalID)
+				}
 			}
 			d.publishConnect()
 			return res, nil, nil
@@ -577,6 +718,7 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		// 其余四类：一次装配完整待办（原授权引用、原传输请求 ID、期限、参数快照与
 		// 二进制附件同一锁内深拷贝），返回前即进入可批准队列，无“先可见后补齐”窗口。
 		appr := d.connectMgr.Queue().CreateFull(auth.AuthorizationID, transportReqID, method, snap, origin, attachments, auth.AppPublicKeyHex, auth.DeploymentID, auth.DeploymentGeneration)
+		d.linkActivityApproval(activityOp.ID, appr.ID)
 		d.publishConnect()
 		return map[string]any{"approvalId": appr.ID, "status": "pending"}, nil, nil
 	}
@@ -585,19 +727,25 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 	case method == "domain.profiles" || method == "domain.get_public_key":
 		result, binaries, perr := d.opConnectDomain(appCtx, auth.Network, method, paramsSnap)
 		if perr != nil {
+			d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": string(perr.Code), "source": "direct"})
 			return nil, nil, perr
 		}
 		if _, perr := d.validateConnectAuth(authorizationID, origin); perr != nil {
+			d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": string(perr.Code), "source": "direct"})
 			return nil, nil, perr
 		}
+		d.finishActivityOperation(activityOp, "succeeded", map[string]any{"source": "direct"})
 		return result, binaries, nil
 	case method == "payment.status":
 		res, perr := d.opConnectPaymentStatus(appCtx, auth, paramsSnap, origin)
 		if perr != nil {
+			d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": string(perr.Code), "source": "direct"})
 			return nil, nil, perr
 		}
+		d.finishActivityOperation(activityOp, "succeeded", map[string]any{"source": "direct"})
 		return res, nil, nil
 	default:
+		d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": "internal_error"})
 		return nil, nil, errDetail(kmapi.ErrInternal, "未实现")
 	}
 }
@@ -677,7 +825,7 @@ func (d *Daemon) opConnectLaunchIssue(ctx context.Context, p kmapi.ConnectLaunch
 // 令牌先原子消费再校验，重放与并发双发一律只生效一次；消费后的任何失败
 // （身份、目录或授权写入）都补偿归还令牌，调用方可凭同一令牌重试。
 // 授权的身份与许可范围以签发时绑定的为准，消费 proof 仅作一致性核对。
-func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecRequest) (any, map[string][]byte, *kmapi.ErrorDetail) {
+func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecRequest, attachments map[string][]byte) (result any, binaries map[string][]byte, errDetailOut *kmapi.ErrorDetail) {
 	if d.connectMgr == nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, "Connect 未就绪")
 	}
@@ -698,6 +846,12 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 	if cerr != nil {
 		return nil, nil, errDetail(kmapi.ErrBadRequest, "origin 必须为精确 HTTP(S) origin")
 	}
+	launchReqID := ""
+	if p.RequestID != nil {
+		launchReqID = *p.RequestID
+	}
+	var activitySession connect.ActivitySession
+	var activityOp connect.ActivityOperation
 	rec, ok := d.connectMgr.LaunchStore().Consume(strings.TrimSpace(token))
 	if !ok {
 		return nil, nil, errDetail(kmapi.ErrNotFound, "启动令牌无效或已使用")
@@ -718,10 +872,16 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 	d.mu.Lock()
 	locked := d.state != StateUnlocked
 	walletPub := d.publicKey
+	priv := append([]byte(nil), d.privateKey...)
 	d.mu.Unlock()
-	if locked {
+	if locked || len(priv) == 0 {
 		return nil, nil, errDetail(kmapi.ErrLocked, "后台已锁定，请先解锁")
 	}
+	defer func() {
+		for i := range priv {
+			priv[i] = 0
+		}
+	}()
 	info, _, err := d.store.Snapshot()
 	if err != nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
@@ -731,6 +891,41 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 	}
 	if rec.Network != info.BsvNetwork || !strings.EqualFold(rec.WalletPublicKey, walletPub) {
 		return nil, nil, errDetail(kmapi.ErrNotFound, "启动上下文已失效")
+	}
+	// 永久活动会话：令牌与运行上下文验证通过后、先签发授权前建会话并落盘首条操作；
+	// 快照缺失或落盘失败在此阻断（不签发授权）。无效令牌仍返回原 NOT_FOUND。
+	{
+		var sessErr error
+		activitySession, sessErr = d.createActivitySession(connect.ActivitySession{Origin: canonical, Status: "establishing"})
+		if sessErr != nil {
+			return nil, nil, errDetail(kmapi.ErrInternal, "活动记录写入失败")
+		}
+		op, opErr := d.beginActivityOperation(activitySession, launchReqID, "connect.launch", attachments)
+		if opErr != nil {
+			d.updateActivitySession(activitySession.ID, func(s *connect.ActivitySession) {
+				s.Status = "failed"
+				s.EndedAt = time.Now().UnixMilli()
+				s.EndReason = "activity_record_failed"
+			})
+			return nil, nil, errDetail(kmapi.ErrInternal, "活动记录写入失败")
+		}
+		activityOp = op
+		defer func() {
+			if activityOp.ID == "" {
+				return
+			}
+			if errDetailOut != nil {
+				now := time.Now().UnixMilli()
+				d.finishActivityStamp(activityOp, "failed", string(errDetailOut.Code))
+				d.updateActivitySession(activitySession.ID, func(s *connect.ActivitySession) {
+					s.Status = "failed"
+					s.EndedAt = now
+					s.EndReason = string(errDetailOut.Code)
+				})
+				return
+			}
+			d.finishActivityStamp(activityOp, "succeeded", "")
+		}()
 	}
 	now := time.Now().UnixMilli()
 	authorizationID, idErr := newAuthorizationID()
@@ -771,6 +966,29 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 	}
 	// 授权保存与传输绑定在同一关闭锁内完成：传输已关闭不保存，已保存
 	// 必已绑定，不留下游离授权；失败时归还令牌供重试。
+	var loginBins map[string][]byte
+	if challenge, _ := paramsMap["loginChallenge"].(string); challenge != "" {
+		if decodedChallenge, derr := hex.DecodeString(challenge); derr != nil || len(decodedChallenge) != 32 || hex.EncodeToString(decodedChallenge) != challenge {
+			return nil, nil, errDetail(kmapi.ErrBadRequest, "loginChallenge 非法")
+		}
+		reqID := ""
+		if p.RequestID != nil {
+			reqID = *p.RequestID
+		}
+		if reqID == "" {
+			idBytes := make([]byte, 16)
+			if _, rerr := rand.Read(idBytes); rerr != nil {
+				return nil, nil, errDetail(kmapi.ErrInternal, "生成登录证明失败")
+			}
+			reqID = hex.EncodeToString(idBytes)
+		}
+		nowSec := time.Now().Unix()
+		envBytes, sigBytes, perr := connectenvelope.BuildLoginProofSigned(priv, reqID, launchAppHex, canonical, walletPub, info.BsvNetwork, nowSec, nowSec+300, challenge)
+		if perr != nil {
+			return nil, nil, errDetail(kmapi.ErrInternal, "生成登录证明失败")
+		}
+		loginBins = map[string][]byte{"loginEnvelope": envBytes, "loginSignature": sigBytes}
+	}
 	if err := d.saveConnectAuth(ctx, savedAuth); err != nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, "保存授权失败")
 	}
@@ -779,6 +997,21 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 		AppKey: appKey, Origin: canonical,
 		Kind: "connected", Detail: "launch",
 	})
+	if activityOp.ID != "" {
+		d.updateActivitySession(activitySession.ID, func(s *connect.ActivitySession) {
+			s.AppKey = connect.ApplicationKey(launchAppHex)
+			if display.Name != "" {
+				s.AppName = display.Name
+			}
+			s.WalletPublicKey = walletPub
+			s.Network = info.BsvNetwork
+			s.AuthorizationID = authorizationID
+			s.Status = "connected"
+		})
+		if len(loginBins["loginEnvelope"]) > 0 {
+			d.markActivityLoginProof(activityOp.ID)
+		}
+	}
 
 	d.publishConnect()
 	// appPublicKeyHex 是给 CLI Web 宿主维护本地视图状态的内部字段，
@@ -791,7 +1024,7 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 		},
 		"resolvedClaims": map[string]any{},
 		"resolvedAt":     now,
-	}, nil, nil
+	}, loginBins, nil
 }
 
 func (d *Daemon) paramsMapOf(p kmapi.ConnectExecRequest) map[string]any {
@@ -833,7 +1066,16 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 		}
 		d.mu.Lock()
 		walletPub := d.publicKey
+		priv := append([]byte(nil), d.privateKey...)
 		d.mu.Unlock()
+		if len(priv) == 0 {
+			return nil, nil, errDetail(kmapi.ErrLocked, "后台已锁定，请先解锁")
+		}
+		defer func() {
+			for i := range priv {
+				priv[i] = 0
+			}
+		}()
 		// 同一来源允许多个独立授权并存（各连接独立授权、独立撤销）：
 		// 重新登录只新增本连接授权，不撤销该来源既有授权、不关闭既有连接。
 		// 建连时验证发布身份：审批参数可能携带 SDK 提交的发布记录字符串；
@@ -875,6 +1117,18 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 		}
 		// 授权保存与传输绑定在同一关闭锁内完成：传输已关闭不保存，已保存
 		// 必已绑定，不留下游离授权。
+		var loginBins map[string][]byte
+		if challenge, _ := a.Params["loginChallenge"].(string); challenge != "" {
+			if decodedChallenge, derr := hex.DecodeString(challenge); derr != nil || len(decodedChallenge) != 32 || hex.EncodeToString(decodedChallenge) != challenge {
+				return nil, nil, errDetail(kmapi.ErrBadRequest, "loginChallenge 非法")
+			}
+			nowSec := time.Now().Unix()
+			envBytes, sigBytes, perr := connectenvelope.BuildLoginProofSigned(priv, a.EnvelopeRequestID(), loginAppHex, a.Origin, walletPub, info.BsvNetwork, nowSec, nowSec+300, challenge)
+			if perr != nil {
+				return nil, nil, errDetail(kmapi.ErrInternal, "生成登录证明失败")
+			}
+			loginBins = map[string][]byte{"loginEnvelope": envBytes, "loginSignature": sigBytes}
+		}
 		if err := d.saveConnectAuth(ctx, savedLoginAuth); err != nil {
 			return nil, nil, errDetail(kmapi.ErrInternal, "保存授权失败")
 		}
@@ -888,7 +1142,7 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 			},
 			"resolvedClaims": map[string]any{},
 			"resolvedAt":     now,
-		}, nil, nil
+		}, loginBins, nil
 	default:
 		return nil, nil, errDetail(kmapi.ErrInternal, "未实现")
 	}

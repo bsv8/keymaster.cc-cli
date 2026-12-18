@@ -12,9 +12,12 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/bsv-blockchain/go-sdk/script"
+	"github.com/bsv-blockchain/go-sdk/transaction"
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/StreamSeed/node"
 	"github.com/bsv8/StreamSeed/protocol"
+	"github.com/bsv8/keymaster.cc-cli/internal/mapv1"
 	"github.com/bsv8/keymaster.cc-cli/internal/streamseed"
 	"github.com/bsv8/keymaster.cc-cli/internal/wallet"
 )
@@ -106,16 +109,53 @@ func (d *Daemon) beginLivePublication(ctx context.Context, request kmapi.LivePub
 	if err != nil {
 		return result, err
 	}
-	lockingScript, err := aunel.PublicationScript(privateKey, author, request.Network, digest)
+	lockingScript, err := aunel.PublicationScript(author, digest)
 	if err != nil {
 		return result, err
 	}
-	spend, err := funding.Build(ctx, []wallet.Output{{LockingScript: lockingScript}})
+	prepared, err := funding.PrepareUnsigned(ctx, []wallet.Output{{LockingScript: lockingScript}}, 0)
 	if err != nil {
 		return result, err
 	}
-	if spend.Fee > request.MaxPublicationFeeSatoshis {
-		return result, errors.Join(fmt.Errorf("直播发布费 %d 超过上限 %d 聪", spend.Fee, request.MaxPublicationFeeSatoshis), funding.Release(spend))
+	if prepared.Fee > request.MaxPublicationFeeSatoshis {
+		return result, errors.Join(fmt.Errorf("直播发布费 %d 超过上限 %d 聪", prepared.Fee, request.MaxPublicationFeeSatoshis), funding.ReleasePrepared(prepared))
+	}
+	// MAP v1：费用核对后按完整未签交易模板签名，插入签名后再签交易输入。
+	templateTx := mapv1.TemplateFromTransaction(prepared.Transaction, nil)
+	templateBytes, err := mapv1.BuildTemplate(templateTx)
+	if err != nil {
+		return result, errors.Join(err, funding.ReleasePrepared(prepared))
+	}
+	digestSum, err := mapv1.Digest(templateBytes, request.Network)
+	if err != nil {
+		return result, errors.Join(err, funding.ReleasePrepared(prepared))
+	}
+	signatureHex, err := mapv1.SignDigest(privateKey, digestSum)
+	if err != nil {
+		return result, errors.Join(err, funding.ReleasePrepared(prepared))
+	}
+	signedScriptBytes, err := mapv1.BuildScript(mapv1.PublicationData{Type: "post", Format: "application/cbor", Content: digest}, author, signatureHex)
+	if err != nil {
+		return result, errors.Join(err, funding.ReleasePrepared(prepared))
+	}
+	signedTemplateTx := templateTx
+	signedTemplateTx.Outputs = append([]mapv1.TemplateOutput(nil), templateTx.Outputs...)
+	signedTemplateTx.Outputs[0].Script = signedScriptBytes
+	if !mapv1.Verify(signedTemplateTx, request.Network) {
+		return result, errors.Join(fmt.Errorf("MAP 签名验证失败"), funding.ReleasePrepared(prepared))
+	}
+	spend, err := funding.SignPrepared(prepared, func(tx *transaction.Transaction) error {
+		if len(tx.Outputs) == 0 {
+			return fmt.Errorf("MAP 输出缺失")
+		}
+		tx.Outputs[0].LockingScript = script.NewFromBytes(signedScriptBytes)
+		return nil
+	})
+	if err != nil {
+		return result, errors.Join(err, funding.ReleasePrepared(prepared))
+	}
+	if err := verifyFinalMapPayment(spend, signedTemplateTx, request.Network); err != nil {
+		return result, errors.Join(err, funding.ReleasePrepared(prepared))
 	}
 	txid, err := funding.BroadcastPrepared(ctx, "live-publication", spend)
 	if err != nil {

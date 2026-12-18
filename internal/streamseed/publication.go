@@ -1,39 +1,22 @@
 package streamseed
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
-	"time"
 
 	"github.com/bsv-blockchain/go-sdk/script"
-	"github.com/bsv8/keymaster.cc-cli/connectenvelope"
+	"github.com/bsv8/keymaster.cc-cli/internal/mapv1"
 )
 
-// PublicationScript builds the same signed MAP output used by Aunel's web publishing path.
-func (a *Aunel) PublicationScript(privateKey []byte, author, network, digest string) (*script.Script, error) {
-	if !txidPattern.MatchString(digest) {
+// PublicationScript 构造 MAP v1 节目单占位脚本（签名值为协议占位）。
+// 钱包须在冻结完整交易计划后按 MAP v1 模板签名并替换签名值，再签交易输入。
+func (a *Aunel) PublicationScript(author, digest string) (*script.Script, error) {
+	data := mapv1.PublicationData{Type: "post", Format: "application/cbor", Content: digest}
+	if err := data.Validate(); err != nil {
 		return nil, fmt.Errorf("节目单摘要无效")
 	}
-	output := script.NewFromBytes([]byte{script.OpFALSE, script.OpRETURN})
-	if err := output.AppendPushDataStrings([]string{
-		"1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5", "SET", "app", "keymaster",
-		"author", author, "type", "post", "format", "application/cbor", "content", digest,
-	}); err != nil {
-		return nil, err
-	}
-	id := make([]byte, 16)
-	if _, err := rand.Read(id); err != nil {
-		return nil, err
-	}
-	now := time.Now().Unix()
-	envelope, signature, err := connectenvelope.BuildIntentSigned(privateKey, hex.EncodeToString(id), a.origin.String(),
-		now, now+300, "发布直播节目", "application/vnd.keymaster.publish-map", output.Bytes(), author, network)
+	scriptBytes, err := mapv1.BuildScript(data, author, mapv1.PlaceholderSignature)
 	if err != nil {
 		return nil, err
 	}
-	if err := output.AppendPushDataStrings([]string{"signature", hex.EncodeToString(append(envelope, signature...))}); err != nil {
-		return nil, err
-	}
-	return output, nil
+	return script.NewFromBytes(scriptBytes), nil
 }

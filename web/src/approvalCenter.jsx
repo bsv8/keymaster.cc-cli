@@ -34,14 +34,15 @@ function ApprovalCard({ approval, wallet, onDecide, disabled }) {
       {approval.method === 'identity.get' && (
         <div className="mono">
           <p>{t('请求内容')} {params.text || '—'}</p>
-          <p>{t('用途')} {(params.claims || []).join(', ') || '—'} · {t('有效期')} {params.iat ? fmtTime(params.iat * 1000) : '—'} → {params.exp ? fmtTime(params.exp * 1000) : '—'}</p>
+          <p>{t('用途')} {(params.claims || []).join(', ') || '—'} · {t('有效期')} {t('自钱包签发时起 5 分钟')}</p>
           <p>{t('绑定来源')} {params.aud || approval.origin}</p>
         </div>
       )}
       {approval.method === 'intent.sign' && (
         <div className="mono">
-          <p>{t('请求内容')} {params.text || '—'} · {t('类型')} {params.contentType || '—'}</p>
-          <p>{t('有效期')} {params.iat ? fmtTime(params.iat * 1000) : '—'} → {params.exp ? fmtTime(params.exp * 1000) : '—'} · {t('绑定来源')} {params.aud || approval.origin}</p>
+          {params.walletExplanation && <p>{t('钱包说明')} {params.walletExplanation}</p>}
+          <p>{t('应用自述（未经钱包核验）')} {params.text || '—'} · {t('类型')} {params.contentType || '—'}</p>
+          <p>{t('有效期')} {t('自钱包签发时起 5 分钟')} · {t('绑定来源')} {params.aud || approval.origin}</p>
           <p>{t('附件大小')} {approval.contentSize ?? approval.attachmentSizes?.content ?? '—'} · SHA-256 <code>{approval.contentSha256Hex || '—'}</code></p>
         </div>
       )}
@@ -54,32 +55,39 @@ function ApprovalCard({ approval, wallet, onDecide, disabled }) {
       )}
       {approval.method === 'payment.pay' && <PaymentPreview params={params} />}
       {(approval.status === 'cancelled' || approval.status === 'rejected') && <p className="error">{t('当前申请已结束或连接已失效。没有可批准的请求。')}</p>}
-      {['identity.get', 'intent.sign', 'cipher.encrypt', 'cipher.decrypt', 'payment.pay'].includes(approval.method) && (
+      {approval.method === 'intent.sign' && params.intentKnown === true && (
         <label className="check" style={{ margin: '8px 0' }}>
           <input type="checkbox" data-testid={`grant-auto-${approval.id}`} checked={grantAuto} disabled={disabled || busy || approval.status !== 'pending'} onChange={(e) => setGrantAuto(e.target.checked)} />
-          {t('以后自动同意此应用的同类请求')}
+          {t('永久意图签名：仅已识别的域名服务指令可自动签署，签署可能产生业务责任。')}
         </label>
       )}
-      {approval.method === 'payment.pay' && grantAuto && <p className="error">{t('已允许自动付款，不设金额上限。')}</p>}
       {decideErr && <p className="error">{decideErr}</p>}
       <div className="row">
-        <button type="button" data-testid={`approve-${approval.id}`} disabled={disabled || busy || approval.status !== 'pending'} onClick={() => decide('approve')}>{t('批准')}</button>
+        <button type="button" data-testid={`approve-${approval.id}`} disabled={disabled || busy || approval.status !== 'pending'} onClick={() => decide('approve')}>{approval.method === 'payment.pay' && params.mapPublication ? t('同意发布') : t('批准')}</button>
         <button type="button" data-testid={`reject-${approval.id}`} className="danger" disabled={disabled || busy || approval.status !== 'pending'} onClick={() => decide('reject')}>{t('拒绝')}</button>
       </div>
-      <p className="hint">{t('建立连接不会自动授予签名、加解密或付款许可。')}</p>
+      <p className="hint">{t('连接后可自动获取身份和加解密。付款需逐笔确认，意图签名按应用设置处理。')}</p>
     </div>
   );
 }
 
 function PaymentPreview({ params }) {
+  const publication = params?.mapPublication;
   const outputs = Array.isArray(params?.outputs) ? params.outputs : [];
   let total = 0n;
   try { for (const o of outputs) total += BigInt(o.amount || 0); } catch { /* ignore */ }
   return (
     <div className="mono" style={{ marginTop: 8 }}>
+      {publication && <>
+        <strong>{publication.type === 'reply' ? '发布回复' : publication.format.startsWith('application/') ? '发布数据引用' : '发布文章'} · MAP v1</strong>
+        <p>内容格式 {publication.format} · 作者 当前钱包 <code>{publication.authorPublicKeyHex}</code></p>
+        <p>内容引用 <code>{publication.content}</code></p>
+        {publication.father && <p>回复目标 <code>{publication.father}</code></p>}
+        <p>本次操作将使用你的身份签署发布内容，并将发布记录永久写入区块链。</p>
+      </>}
       <p>{t('业务输出总额')} {total.toString()} sat · {t('矿工费')} {String(params?.feeSatoshis || 0)} sat · {t('找零')} {String(params?.changeSatoshis || 0)} sat · {t('实际支出')} {(() => { try { return (total + BigInt(params?.feeSatoshis || 0)).toString(); } catch { return '—'; } })()} sat（含费）</p>
       <p>{t('批准绑定已保存计划，不重新选币；计划改变需重新确认。')}</p>
-      <ol>
+      {publication ? <details><summary>签名前的输出模板</summary><code>{outputs[0]?.script}</code></details> : <ol>
         {outputs.map((o, i) => {
           const scriptHex = String(o.script || '').toLowerCase();
           let label = '未知脚本';
@@ -93,7 +101,7 @@ function PaymentPreview({ params }) {
           } catch { /* ignore */ }
           return <li key={i}><div>#{i} [{label}] {String(o.amount)} sat</div><div>{detail}</div><div>完整脚本 <code>{scriptHex}</code></div></li>;
         })}
-      </ol>
+      </ol>}
     </div>
   );
 }

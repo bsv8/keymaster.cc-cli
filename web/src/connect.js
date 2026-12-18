@@ -132,6 +132,39 @@ function receiverSend(target, origin, message) {
   target.postMessage(message, origin);
 }
 
+// 永久活动记录回传：实际发出的结果/事件报文（Receiver onMessageSent）
+// 必须携带宿主生成的永久操作 ID 精确回填同一操作；请求快照随 exec
+// 附件先行提交。这是 Web↔Go 内部约定，App 无法到达 activity.result 分支。
+const activityOps = new WeakMap();
+function makeActivityReporter() {
+  return (info) => {
+    try {
+      const message = info?.message;
+      if (!message) return;
+      const attachments = { activityResultMessage: new TextEncoder().encode(JSON.stringify(message)) };
+      const opId = activityOps.get(info.context);
+      if (opId) attachments.activityOperationId = new TextEncoder().encode(opId);
+      void getClient()
+        .then(client => client.callWithBinary(undefined, 'connect.request.exec', { method: 'activity.result', origin: info.origin || '' }, attachments))
+        .catch((e) => { traceApproval("activity.report.failed", { method: info.context?.method || '', error: String(e?.message || e) }); });
+    } catch (e) {
+      traceApproval("activity.report.failed", { method: info.context?.method || '', error: String(e?.message || e) });
+    }
+  };
+}
+
+function activityRequestAttachment(req, opId) {
+  try {
+    if (!req.messageSnapshot) return {};
+    const attachments = { activityRequestMessage: new TextEncoder().encode(JSON.stringify(req.messageSnapshot)) };
+    // 操作 ID 由本可信宿主生成（crypto.randomUUID），App 不得指定；后台校验格式与唯一性。
+    if (opId) attachments.activityOperationId = new TextEncoder().encode(opId);
+    return attachments;
+  } catch {
+    return {};
+  }
+}
+
 // 钱包主动启动：向后台签发一次性令牌（钱包管理上下文，需已初始化并解锁）。
 // 前端不能自行生成授权；后台由已确认的目标 URL 推导 origin 并绑定，不抓取证明、不做能力预检。
 export async function issueLaunchToken(origin, target = {}) {
@@ -150,6 +183,7 @@ export function registerLaunchedApp({ origin, getSource, kind = 'window', child 
     lifecycle: receiverLifecycle,
     identity: receiverIdentity,
     send: receiverSend,
+    onMessageSent: makeActivityReporter(),
   });
   const handle = `launched-${++launchedSeq}`;
   launchedApps.set(handle, { receiver: appReceiver, holder });
@@ -284,6 +318,7 @@ export async function initConnectReceiver(onApproval) {
     // 首次建立连接时读取真实钱包身份；不得从请求参数取值。
     identity: receiverIdentity,
     send: receiverSend,
+    onMessageSent: makeActivityReporter(),
   });
   window.addEventListener('message', async (ev) => {
     const msg = { source: ev.source, origin: ev.origin, data: ev.data };
@@ -425,6 +460,10 @@ function isEstablishing(method) {
 async function handleRequest(req, recv) {
   const abort = new AbortController();
   inflightOf(recv).set(req.id, { abort });
+  // 永久操作 ID 在首次 exec 前由宿主生成并绑定到 Receiver 请求上下文，
+  // 成功、失败、拒绝、取消共用同一个 ID；回执回传据此精确关联。
+  const webActivityOperationId = crypto.randomUUID();
+  activityOps.set(req, webActivityOperationId);
   const signal = abort.signal;
   try {
     const client = await getClient();
@@ -437,9 +476,10 @@ async function handleRequest(req, recv) {
         recv.replyError(req, { code: 'invalid_request', message: 'App 身份字段已删除' });
         return;
       }
-      const res = await client.call({ signal }, 'connect.request.exec', {
+      const raw = await client.callWithBinary({ signal }, 'connect.request.exec', {
         method, params, origin, requestId: req.id,
-      });
+      }, activityRequestAttachment(req, webActivityOperationId));
+      const res = raw?.result ?? raw;
       if (res && res.approvalId) {
         pendingApproval.set(res.approvalId, { approvalId: res.approvalId, ctx: req, method, origin, reqId: req.id, receiver: recv });
         await pumpPendingApprovals(res.approvalId);
@@ -449,8 +489,7 @@ async function handleRequest(req, recv) {
         // 已验证 App 公钥由后台随回执提供，用于维护本地视图状态；
         // 内部字段在发给 App 的公开回执前移除。
         if (req.method === 'connect.launch' && res.authorizationId) { authzOf(recv).set(origin, res.authorizationId); appKeys.set(recv, res.appPublicKeyHex); }
-        delete res.appPublicKeyHex;
-        recv.replyResult(req, res);
+        recv.replyResult(req, toSdkResult(method, res, raw.binaries || {}));
       }
       return;
     }
@@ -463,7 +502,8 @@ async function handleRequest(req, recv) {
         recv.replyError(req, { code: 'invalid_request', message: '无有效授权' });
         return;
       }
-      const res = await client.call({ signal }, 'connect.request.exec', { method, origin, authorizationId });
+      const rawLogout = await client.callWithBinary({ signal }, 'connect.request.exec', { method, origin, authorizationId, requestId: req.id }, activityRequestAttachment(req, webActivityOperationId));
+      const res = rawLogout?.result ?? rawLogout;
       authzOf(recv).delete(origin);
       recv.replyResult(req, res);
       return;
@@ -497,6 +537,7 @@ async function handleRequest(req, recv) {
       takeBinary(params, 'content', 'content');
     }
 
+    Object.assign(attachments, activityRequestAttachment(req, webActivityOperationId));
     const execParams = { method, params, origin, authorizationId, requestId: req.id };
     // 始终经 callWithBinary：服务端可能在响应中附带二进制（get/decrypt），
     // 普通 call 会丢弃这些附件并导致后续转换失败。
@@ -572,6 +613,19 @@ function toSdkResult(method, result, binaries) {
       const signature = bf('signature');
       if (!signedEnvelope || !signature) throw new Error('后台未返回意图签名');
       return { signedEnvelope, signature };
+    }
+    case 'connect.login':
+    case 'connect.launch': {
+      const loginEnvelope = bf('loginEnvelope', 'application/cbor');
+      const loginSignature = bf('loginSignature');
+      const loginProof = loginEnvelope && loginSignature ? { envelope: loginEnvelope, signature: loginSignature } : undefined;
+      return {
+        authorizationId: result.authorizationId,
+        networkIdentity: result.networkIdentity,
+        resolvedClaims: result.resolvedClaims || {},
+        resolvedAt: result.resolvedAt,
+        ...(loginProof ? { loginProof } : {}),
+      };
     }
     default:
       return result;

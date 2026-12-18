@@ -59,6 +59,7 @@ func (d *Daemon) protocolAPIPlugin() webloom.Plugin {
 			return res, nil, perr
 		},
 		kmapi.MethodConnectHistoryList: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			// CLI 内部扩展：kind 分发会话/操作查询（App 不可达此管理方法）。
 			var p kmapi.ConnectHistoryListRequest
 			if err := decodeStrict(params, &p); err != nil {
 				return nil, nil, errDetail(kmapi.ErrBadRequest, "参数非法")

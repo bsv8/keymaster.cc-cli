@@ -78,20 +78,120 @@ export function AppDetailPage({ appId, navigate }) {
   const market = useMarket(), data = useConnectData(), workspace = useApplicationWorkspace();
   const entry = market.entries.find(entry => entry.appPublicKeyHex === appId);
   const [tab, setTab] = useState('settings'), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [sessionPage, setSessionPage] = useState({ sessions: [] });
+  const [expandedSession, setExpandedSession] = useState('');
+  const [operationsBySession, setOperationsBySession] = useState({});
+  const [expandedOperation, setExpandedOperation] = useState('');
+  const [operationDetails, setOperationDetails] = useState({});
+  const [sessionPages, setSessionPages] = useState(1);
+  const [operationPages, setOperationPages] = useState(1);
+  useEffect(() => {
+    setSessionPage({ sessions: [] });
+    setExpandedSession('');
+    setExpandedOperation('');
+    setOperationsBySession({});
+    setOperationDetails({});
+    setSessionPages(1);
+    setOperationPages(1);
+  }, [appId]);
+  useEffect(() => {
+    if (tab !== 'sessions') return;
+    let active = true;
+    const off = watchTopics(['connect'], async () => {
+      try {
+        const client = await getClient();
+        // 每次从第一页按新游标重读已展开范围，避免新记录插入后跨页重复。
+        async function pages(kind, count, limit, extra = {}) {
+          const rows = [];
+          let cursor;
+          for (let index = 0; active && index < count; index++) {
+            const page = await client.historyList({ kind, applicationKey: appId, limit, ...extra, ...(cursor ? { cursor } : {}) });
+            rows.push(...page[kind]);
+            cursor = page.nextCursor;
+            if (!cursor) break;
+          }
+          return { [kind]: rows, nextCursor: cursor };
+        }
+        const sessions = await pages('sessions', sessionPages, 20);
+        if (!active) return;
+        setSessionPage(sessions);
+        if (!expandedSession) return;
+        const operations = await pages('operations', operationPages, 50, { sessionId: expandedSession });
+        if (!active) return;
+        setOperationsBySession({ [expandedSession]: operations });
+        if (!expandedOperation) return;
+        const { operation } = await client.historyList({ kind: 'operation', applicationKey: appId, operationId: expandedOperation });
+        if (active) setOperationDetails({ [expandedOperation]: operation });
+      } catch { if (active) setError('会话记录读取失败，请重试。'); }
+    });
+    return () => { active = false; off(); };
+  }, [tab, appId, expandedSession, expandedOperation, sessionPages, operationPages]);
+  const toggleActivityOperation = id => setExpandedOperation(current => current === id ? '' : id);
+  const activityTime = (at) => new Date(at).toLocaleString();
+  const activityClock = (at) => new Date(at).toLocaleTimeString();
+  const activityOutcome = (op) => ({ succeeded: '成功', failed: '失败', rejected: '已拒绝', canceled: '已取消', unknown: '未知' }[op.outcome] || '进行中');
+  const payloadRefsOf = (value, found = []) => {
+    if (Array.isArray(value)) { value.forEach(item => payloadRefsOf(item, found)); return found; }
+    if (value && typeof value === 'object') {
+      if (typeof value.$payload === 'number') { found.push(value); return found; }
+      Object.values(value).forEach(item => payloadRefsOf(item, found));
+    }
+    return found;
+  };
   const display = entry ? entryPresentation(entry, market.deployments) : { name: '应用详情' };
   const mutate = async (method, params) => { if (busy) return; setBusy(true); setError(''); try { await appCall(method, params); await market.load(); await data.reload(); } catch { setError('更改未能完成，请重试。'); } finally { setBusy(false); } };
   const connections = data.apps.connections.filter(item => item.applicationKey === appId);
-  const history = data.history.filter(item => item.applicationKey === appId);
   const permission = data.permissions.find(item => item.applicationKey === appId);
   return <section className="app-market" data-testid="app-detail-page"><header className="market-heading"><h1>{display.name}</h1><p>{entry?.appVersion ? `版本 ${entry.appVersion}` : ""}</p><button className="ghost" onClick={() => navigate('/apps')}>返回应用市场</button></header>
     {(error || market.error || data.err) && <p role="alert" className="error">{error || market.error || '应用记录暂时不可用。'}</p>}
     {entry ? <><div className="market-card-heading"><AppIcon {...display} size={80} /><p className="hint">{entry.appVersion ? `版本 ${entry.appVersion}` : ""}</p>
       <p className="hint">{display.description || '此应用的授权、会话及处理记录。'}</p></div><div className="row"><button disabled={!workspace.ready || workspace.busy || (!selectedDirectoryTarget(entry).url && !selectedDirectoryTarget(entry).indexseedhashhex)} onClick={() => workspace.requestLaunch(directoryLaunchTarget(entry, () => prepareDirectoryEntry(entry, appCall)))}>打开应用</button><Star favorite={entry.favorite} disabled={busy} onClick={() => mutate('connect.directory.favorite', { appPublicKeyHex: appId, favorite: !entry.favorite })} /><button className="ghost" data-testid={`delete-app-${appId}`} disabled={busy} onClick={async () => { await mutate('connect.directory.remove', { appPublicKeyHex: appId }); }}>删除应用</button></div>
       {(entry.urls?.length || 0) + (entry.files?.length || 0) > 1 && <label>首选入口<select aria-label="首选入口" value={entry.selected?.url ? `url:${entry.selected.url}` : entry.selected?.indexseedhashhex ? `files:${entry.selected.indexseedhashhex}` : entry.urls?.length ? `url:${entry.urls[0].url}` : `files:${entry.files[0].indexseedhashhex}`} onChange={event => { const value = event.target.value; void mutate('connect.directory.select', { appPublicKeyHex: appId, ...(value.startsWith('url:') ? { url: value.slice(4) } : { indexseedhashhex: value.slice(6) }) }); }}>{entry.urls?.map((item, index) => <option key={item.url} value={`url:${item.url}`}>网页入口 {index + 1}</option>)}{entry.files?.map((item, index) => <option key={item.indexseedhashhex} value={`files:${item.indexseedhashhex}`}>Files 渠道</option>)}</select></label>}
-      <div className="application-tabs">{[['settings', '永久授权'], ['sessions', '会话'], ['history', '授权与处理历史']].map(([key, label]) => <button className={tab === key ? 'selected' : 'ghost'} key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
-      {tab === 'settings' && <><p className="hint">设置属于此应用，关闭或重新打开后仍有效。</p>{['identity.get', 'intent.sign', 'cipher.encrypt', 'cipher.decrypt', 'payment.pay'].map(method => <div className="application-setting" key={method}><strong>{operationName(method)}</strong><span>{data.err ? '状态未知' : permission?.methods?.includes(method) ? '以后自动同意' : '每次询问'}</span>{permission?.methods?.includes(method) && <button disabled={busy || !!data.err} data-testid={`revoke-perm-${method}`} onClick={() => mutate('connect.permissions.revoke', { applicationKey: appId, method })}>取消自动同意</button>}{method === 'payment.pay' && permission?.methods?.includes(method) && <small>自动付款不设金额上限。</small>}</div>)}<p className="hint">只能在实际审批中授予永久授权；取消后新的请求再次询问。</p></>}
-      {tab === 'sessions' && <>{connections.length > 0 && <button data-testid="disconnect-app" disabled={busy} onClick={() => mutate('connect.auth.revoke', { appPublicKeyHex: appId })}>断开此应用全部连接</button>}{connections.map(connection => <div className="application-session" key={connection.id}><strong>当前会话</strong><time>{new Date(connection.createdAt).toLocaleString()}</time></div>)}{history.filter(event => event.kind === 'connected').map(event => <div className="application-session" key={event.id}><strong>会话记录</strong><time>{new Date(event.at).toLocaleString()}</time></div>)}{!connections.length && <p className="hint">当前没有在线会话。</p>}</>}
-      {tab === 'history' && <>{history.map(event => <details className="application-history" key={event.id}><summary>{operationName(event.method)} · {eventName(event)} · {new Date(event.at).toLocaleString()}</summary><p className="hint">{event.auto ? '使用已有永久授权' : '人工处理或连接事件'}</p></details>)}{!history.length && <p className="hint">暂无处理记录。</p>}</>}
+      <div className="application-tabs">{[['settings', '永久授权'], ['sessions', '会话记录']].map(([key, label]) => <button className={tab === key ? 'selected' : 'ghost'} key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+      {tab === 'settings' && <><p className="hint">设置属于此应用，关闭或重新打开后仍有效。</p>{['identity.get', 'cipher.encrypt', 'cipher.decrypt'].map(method => <div className="application-setting" key={method}><strong>{operationName(method)}</strong><span>自动执行（固定）</span></div>)}<div className="application-setting"><strong>{operationName('intent.sign')}</strong><span>{data.err ? '状态未知' : permission?.methods?.includes('intent.sign') ? '永久签名已开启（仅已识别域名指令）' : '每次询问'}</span>{permission?.methods?.includes('intent.sign') && <button disabled={busy || !!data.err} data-testid="revoke-perm-intent.sign" onClick={() => mutate('connect.permissions.revoke', { applicationKey: appId, method: 'intent.sign' })}>关闭永久签名</button>}</div><div className="application-setting"><strong>{operationName('payment.pay')}</strong><span>每次询问</span></div><p className="hint">永久意图签名只能在实际审批中开启（仅已识别的域名服务指令）；付款每次询问。</p></>}
+      {tab === 'sessions' && <>{connections.length > 0 && <button data-testid="disconnect-app" disabled={busy} onClick={() => mutate('connect.auth.revoke', { appPublicKeyHex: appId })}>断开此应用全部连接</button>}
+        {(sessionPage.sessions || []).map(session => {
+          const ops = operationsBySession[session.id];
+          const range = session.endedAt ? `${activityTime(session.startedAt)} — ${activityClock(session.endedAt)}` : `${activityTime(session.startedAt)} — 至今`;
+          return <div className="application-session" key={session.id}>
+            <button type="button" className="ghost" aria-expanded={expandedSession === session.id} onClick={() => { setExpandedSession(expandedSession === session.id ? '' : session.id); setExpandedOperation(''); setOperationPages(1); }}>
+              <strong>{session.status === 'connected' || session.status === 'establishing' ? '● 当前会话' : '○ 历史会话'}</strong> <span>{range}</span>
+              <span>{` · ${session.operationCount || 0} 次操作`}{session.signCount > 0 ? ` · ${session.signCount} 次签名` : ''}{session.spendSats && session.spendSats !== '0' ? ` · 支出 ${session.spendSats} sat` : ''}{session.pendingSats && session.pendingSats !== '0' ? ` · ${session.pendingSats} sat 待核实` : ''}{session.endReason ? ` · ${session.endReason}` : ''}</span>
+            </button>
+            {expandedSession === session.id && <>
+              {!ops && <p className="hint">读取中…</p>}
+              {ops?.operations?.map(operation => {
+                const detail = operationDetails[operation.id];
+                const refs = detail ? [...payloadRefsOf(detail.requestMessage), ...payloadRefsOf(detail.resultMessage), ...payloadRefsOf(detail.eventMessage)] : [];
+                return <div className="application-operation" key={operation.id}>
+                  <button type="button" className="ghost" aria-expanded={expandedOperation === operation.id} onClick={() => void toggleActivityOperation(operation.id)}>
+                    <span>{activityClock(operation.receivedAt)}</span> <span>{operation.method ? operationName(operation.method) : operation.kind}</span> <span>{activityOutcome(operation)}</span>
+                    {typeof operation.facts?.paymentTotalSats === 'string' ? <span>{` · -${operation.facts.paymentTotalSats} sat`}</span> : null}
+                    {typeof operation.facts?.paymentPendingSats === 'string' ? <span>{` · ${operation.facts.paymentPendingSats} sat 待核实`}</span> : null}
+                  </button>
+                  {expandedOperation === operation.id && (detail ? <div className="application-operation-detail">
+                    <dl>
+                      <dt>执行结果</dt><dd>{activityOutcome(detail)}</dd>
+                      {detail.facts?.authorization ? <><dt>授权方式</dt><dd>{String(detail.facts.authorization.basis || '')}</dd></> : null}
+                      {typeof detail.facts?.paymentTotalSats === 'string' ? <><dt>实际支出</dt><dd>{detail.facts.paymentTotalSats} sat</dd></> : null}
+                      {detail.finishedAt ? <><dt>执行耗时</dt><dd>{detail.finishedAt - detail.receivedAt} ms</dd></> : null}
+                    </dl>
+                    {detail.facts && <details><summary>钱包业务解释与授权事实</summary><pre>{JSON.stringify(detail.facts, null, 2)}</pre></details>}
+                    {detail.requestMessage && <details><summary>完整请求报文</summary><pre>{JSON.stringify(detail.requestMessage, null, 2)}</pre></details>}
+                    {detail.resultMessage && <details><summary>完整响应报文</summary><pre>{JSON.stringify(detail.resultMessage, null, 2)}</pre></details>}
+                    {detail.eventMessage && <details><summary>事件报文</summary><pre>{JSON.stringify(detail.eventMessage, null, 2)}</pre></details>}
+                    {refs.length > 0 && <details><summary>负载描述</summary><pre>{JSON.stringify(refs, null, 2)}</pre></details>}
+                  </div> : <p className="hint">读取中…</p>)}
+                </div>;
+              })}
+              {ops && !ops.operations?.length && <p className="hint">本次会话暂无操作。</p>}
+              {ops?.nextCursor && <button className="ghost" onClick={() => setOperationPages(n => n + 1)}>加载更多</button>}
+            </>}
+          </div>;
+        })}
+        {!sessionPage.sessions?.length && <p className="hint">还没有会话记录。</p>}
+        {sessionPage.nextCursor && <button className="ghost" onClick={() => setSessionPages(n => n + 1)}>加载更多</button>}
+      </>}
       {market.deployments.filter(item => item.appPublicKeyHex === appId && item.status === 'serving').map(item => <button className="ghost" key={item.deploymentId} disabled={busy} onClick={() => mutate('connect.deployment.stop', { deploymentId: item.deploymentId })}>停止文件应用服务</button>)}
     </> : <p className="hint" role="status">{market.loading ? '正在加载应用…' : market.error ? '暂时无法读取此应用。' : '未找到此应用。'}</p>}
   </section>;

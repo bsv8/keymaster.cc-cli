@@ -2,6 +2,8 @@ package connect
 
 import (
 	"sync"
+
+	clidb "github.com/bsv8/keymaster.cc-cli/internal/database"
 )
 
 // Manager 持有授权、审批队列与当前运行代际。
@@ -15,6 +17,7 @@ type Manager struct {
 	apps      *AppState
 	conns     *ConnectionStore
 	directory *DirectoryStore
+	activity  *ActivityStore
 	mu        sync.Mutex
 	// authMu 串行化“授权有效性校验＋许可提交”与“授权撤销/替换”：
 	// 锁顺序统一为 authMu → queue → {authstore, appstate}，任何路径不得逆序持有。
@@ -30,8 +33,8 @@ func (m *Manager) SerializedAuthChange(fn func()) {
 	fn()
 }
 
-func NewManager(protocolDir, appsDir string) *Manager {
-	return &Manager{auth: NewAuthStore(protocolDir), queue: NewQueue(), payments: NewPaymentStore(protocolDir), launch: NewLaunchStore(), apps: NewAppState(protocolDir), conns: NewConnectionStore(), directory: NewDirectoryStore(appsDir)}
+func NewManager(protocolDir, appsDir string, db *clidb.DB) *Manager {
+	return &Manager{auth: NewAuthStore(protocolDir), queue: NewQueue(), payments: NewPaymentStore(protocolDir), launch: NewLaunchStore(), apps: NewAppState(protocolDir), conns: NewConnectionStore(), directory: NewDirectoryStore(appsDir), activity: NewActivityStore(db)}
 }
 
 func (m *Manager) AuthStore() *AuthStore     { return m.auth }
@@ -46,6 +49,7 @@ func (m *Manager) History() *AppState            { return m.apps }
 func (m *Manager) AppState() *AppState           { return m.apps }
 func (m *Manager) Connections() *ConnectionStore { return m.conns }
 func (m *Manager) Directory() *DirectoryStore    { return m.directory }
+func (m *Manager) Activity() *ActivityStore      { return m.activity }
 
 func (m *Manager) Load() error {
 	if err := m.auth.Load(); err != nil {
@@ -58,6 +62,9 @@ func (m *Manager) Load() error {
 		return err
 	}
 	if err := m.directory.Load(); err != nil {
+		return err
+	}
+	if err := m.activity.Load(); err != nil {
 		return err
 	}
 	// 重启收敛：审批与 held 计划只在内存，遗留 pending 不能永久悬挂。

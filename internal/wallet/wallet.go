@@ -258,10 +258,18 @@ func (w *Wallet) Build(ctx context.Context, outputs []Output) (*SpendResult, err
 	return w.BuildWithFeeRate(ctx, outputs, 0)
 }
 
-// BuildWithFeeRate funds like Build but uses an explicit per-build fee rate
-// when positive, so concurrent tasks snapshotting different settings cannot
-// change each other's next transaction through the shared pool instance.
-func (w *Wallet) BuildWithFeeRate(ctx context.Context, outputs []Output, feeRateSatoshisPerKb int64) (*SpendResult, error) {
+// PreparedUnsigned 是已选币但未签名的交易计划：批准前不得执行任何签名。
+type PreparedUnsigned struct {
+	Transaction  *transaction.Transaction
+	Inputs       []woc.UTXO
+	Fee          uint64
+	Change       uint64
+	Address      string
+	AllocationID string
+	owner        *Wallet
+}
+
+func (w *Wallet) PrepareUnsigned(ctx context.Context, outputs []Output, feeRateSatoshisPerKb int64) (*PreparedUnsigned, error) {
 	if err := w.EnsureObserved(ctx); err != nil {
 		return nil, err
 	}
@@ -301,7 +309,7 @@ func (w *Wallet) BuildWithFeeRate(ctx context.Context, outputs []Output, feeRate
 	if err != nil {
 		return nil, err
 	}
-	fail := func(err error) (*SpendResult, error) { return nil, errors.Join(err, w.pool.Release(id)) }
+	fail := func(err error) (*PreparedUnsigned, error) { return nil, errors.Join(err, w.pool.Release(id)) }
 	tx := transaction.NewTransaction()
 	inputs := []woc.UTXO{}
 	for _, row := range material.Inputs {
@@ -322,11 +330,66 @@ func (w *Wallet) BuildWithFeeRate(ctx context.Context, outputs []Output, feeRate
 	if change > 0 {
 		tx.AddOutput(&transaction.TransactionOutput{Satoshis: change, LockingScript: w.lockingScript, Change: true})
 	}
-	if err := tx.Sign(); err != nil {
-		return fail(err)
-	}
 	fee, _ := manager.ParseAmount(material.FeeSats)
-	return &SpendResult{TxID: tx.TxID().String(), RawHex: tx.Hex(), Inputs: inputs, Fee: fee, Change: change, Address: w.Address(), AllocationID: id, Transaction: tx, preparedRaw: tx.Hex(), preparedBy: w, preparedAllocation: id, preparedTxID: tx.TxID().String()}, nil
+	return &PreparedUnsigned{Transaction: tx, Inputs: inputs, Fee: fee, Change: change, Address: w.Address(), AllocationID: id, owner: w}, nil
+}
+
+// SignPrepared 对未签计划执行可选的输出替换（MAP 附签插入）并签交易输入。
+// mutate 或签名失败时不释放分配，调用方负责 ReleasePrepared。
+func (w *Wallet) SignPrepared(p *PreparedUnsigned, mutate func(tx *transaction.Transaction) error) (*SpendResult, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err := w.live(); err != nil {
+		return nil, err
+	}
+	if p == nil || p.owner != w || p.Transaction == nil || p.AllocationID == "" {
+		return nil, errors.New("wallet: prepared plan was not prepared by this wallet")
+	}
+	if w.revoked[p.AllocationID] {
+		return nil, errors.New("wallet: prepared allocation revoked")
+	}
+	if mutate != nil {
+		if err := mutate(p.Transaction); err != nil {
+			return nil, err
+		}
+	}
+	if err := p.Transaction.Sign(); err != nil {
+		return nil, err
+	}
+	return &SpendResult{TxID: p.Transaction.TxID().String(), RawHex: p.Transaction.Hex(), Inputs: p.Inputs, Fee: p.Fee, Change: p.Change, Address: p.Address, AllocationID: p.AllocationID, Transaction: p.Transaction, preparedRaw: p.Transaction.Hex(), preparedBy: w, preparedAllocation: p.AllocationID, preparedTxID: p.Transaction.TxID().String()}, nil
+}
+
+func (w *Wallet) ReleasePrepared(p *PreparedUnsigned) error {
+	if p == nil || p.AllocationID == "" {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err := w.live(); err != nil {
+		return err
+	}
+	if p.owner != w {
+		return errors.New("wallet: prepared plan was not prepared by this wallet")
+	}
+	if err := w.pool.Release(p.AllocationID); err != nil {
+		return err
+	}
+	w.revoked[p.AllocationID] = true
+	return nil
+}
+
+// BuildWithFeeRate 保留既有已签构造语义：内部转账在调用前已获用户授权时使用。
+// Connect 付款与 MAP 发布不得使用本路径，必须走 PrepareUnsigned + 批准后 SignPrepared。
+func (w *Wallet) BuildWithFeeRate(ctx context.Context, outputs []Output, feeRateSatoshisPerKb int64) (*SpendResult, error) {
+	prepared, err := w.PrepareUnsigned(ctx, outputs, feeRateSatoshisPerKb)
+	if err != nil {
+		return nil, err
+	}
+	spend, err := w.SignPrepared(prepared, nil)
+	if err != nil {
+		return nil, errors.Join(err, w.ReleasePrepared(prepared))
+	}
+	return spend, nil
 }
 
 // BroadcastPrepared owns all three outcomes. Every success actively injects own

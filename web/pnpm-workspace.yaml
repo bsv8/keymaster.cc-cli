@@ -1,5 +1,5 @@
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
-  - keymaster-connect@0.6.0
-  - keymaster-connect@0.7.0
+  - keymaster-connect@0.8.0
+  - keymaster-api-protocol@0.1.11

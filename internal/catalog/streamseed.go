@@ -49,7 +49,7 @@ type streamProgramRecord struct {
 // rebuildStreamSeedIndexes 先认证全部节目单，再以其 VerifiedProgram 认证节点。
 // 文件读取和 SDK 验证均在写事务外；最终派生索引在一个短事务内原子替换。
 func (c *Catalog) rebuildStreamSeedIndexes(ctx context.Context) error {
-	rows, err := c.readers.QueryContext(ctx, "SELECT path,size,seed_hash,blocks FROM mappings WHERE root_id=? ORDER BY path", c.rootID)
+	rows, err := c.db.Readers.QueryContext(ctx, "SELECT path,size,seed_hash,blocks FROM sell_mappings WHERE root_id=? ORDER BY path", c.rootID)
 	if err != nil {
 		return err
 	}
@@ -166,13 +166,13 @@ func (c *Catalog) rebuildStreamSeedIndexes(ctx context.Context) error {
 	}
 
 	return c.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM stream_state WHERE root_id=?", c.rootID); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sell_stream_state WHERE root_id=?", c.rootID); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM nodes WHERE root_id=?", c.rootID); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sell_nodes WHERE root_id=?", c.rootID); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM programs WHERE root_id=?", c.rootID); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sell_programs WHERE root_id=?", c.rootID); err != nil {
 			return err
 		}
 		programHashes := make([]string, 0, len(programRecords))
@@ -182,7 +182,7 @@ func (c *Catalog) rebuildStreamSeedIndexes(ctx context.Context) error {
 		sort.Strings(programHashes)
 		for _, hash := range programHashes {
 			record := programRecords[hash]
-			if _, err := tx.ExecContext(ctx, "INSERT INTO programs(root_id,program_seed_hash,path,size,available) VALUES(?,?,?,?,1)", c.rootID, hash, record.path, record.size); err != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO sell_programs(root_id,program_seed_hash,path,size,available) VALUES(?,?,?,?,1)", c.rootID, hash, record.path, record.size); err != nil {
 				return err
 			}
 		}
@@ -206,7 +206,7 @@ func (c *Catalog) rebuildStreamSeedIndexes(ctx context.Context) error {
 			for nodeID, records := range sequences {
 				conflict := len(records) > 1
 				for _, record := range records {
-					if _, err := tx.ExecContext(ctx, "INSERT INTO nodes(root_id,program_seed_hash,node_id,node_seed_hash,path,size,kind,refs_json,conflict,available) VALUES(?,?,?,?,?,?,?,?,?,?)",
+					if _, err := tx.ExecContext(ctx, "INSERT INTO sell_nodes(root_id,program_seed_hash,node_id,node_seed_hash,path,size,kind,refs_json,conflict,available) VALUES(?,?,?,?,?,?,?,?,?,?)",
 						c.rootID, programHash, strconv.FormatUint(nodeID, 10), record.nodeSeedHash, record.path, record.size, record.kind, record.refsJSON, boolInt(conflict), boolInt(record.available)); err != nil {
 						return err
 					}
@@ -226,7 +226,7 @@ func (c *Catalog) rebuildStreamSeedIndexes(ctx context.Context) error {
 }
 
 func (c *Catalog) loadPriorStreamConflicts(ctx context.Context) (map[string]streamNodeRecord, error) {
-	rows, err := c.readers.QueryContext(ctx, "SELECT program_seed_hash,node_id,node_seed_hash,path,size,kind,refs_json FROM nodes WHERE root_id=? AND conflict=1", c.rootID)
+	rows, err := c.db.Readers.QueryContext(ctx, "SELECT program_seed_hash,node_id,node_seed_hash,path,size,kind,refs_json FROM sell_nodes WHERE root_id=? AND conflict=1", c.rootID)
 	if err != nil {
 		return nil, err
 	}
@@ -406,13 +406,13 @@ func (c *Catalog) Node(ctx context.Context, programSeedHash, nodeSeedHash string
 }
 
 func (c *Catalog) StreamNotifications(ctx context.Context, streamID string) ([]StreamNotification, error) {
-	query := "SELECT program_seed_hash,latest_node_id,latest_node_seed_hash FROM stream_state WHERE root_id=? AND conflict_count=0 AND latest_node_seed_hash<>''"
+	query := "SELECT program_seed_hash,latest_node_id,latest_node_seed_hash FROM sell_stream_state WHERE root_id=? AND conflict_count=0 AND latest_node_seed_hash<>''"
 	args := []any{c.rootID}
 	if streamID != "" {
 		query += " AND program_seed_hash=?"
 		args = append(args, streamID)
 	}
-	rows, err := c.readers.QueryContext(ctx, query, args...)
+	rows, err := c.db.Readers.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -493,7 +493,7 @@ func (c *Catalog) verifiedProgram(ctx context.Context, seedHash string) (Entry, 
 }
 
 func (c *Catalog) verifyArchive(ctx context.Context, verified program.VerifiedProgram, programSeedHash string) error {
-	rows, err := c.readers.QueryContext(ctx, "SELECT n.path,n.size,m.seed_hash,m.blocks,n.node_id,n.node_seed_hash,n.kind,n.refs_json,n.conflict,n.available FROM nodes n JOIN mappings m ON m.root_id=n.root_id AND m.path=n.path WHERE n.root_id=? AND n.program_seed_hash=? AND n.available=1", c.rootID, programSeedHash)
+	rows, err := c.db.Readers.QueryContext(ctx, "SELECT n.path,n.size,m.seed_hash,m.blocks,n.node_id,n.node_seed_hash,n.kind,n.refs_json,n.conflict,n.available FROM sell_nodes n JOIN sell_mappings m ON m.root_id=n.root_id AND m.path=n.path WHERE n.root_id=? AND n.program_seed_hash=? AND n.available=1", c.rootID, programSeedHash)
 	if err != nil {
 		return err
 	}
@@ -579,7 +579,7 @@ func (c *Catalog) verifyNodeRecord(ctx context.Context, verified program.Verifie
 
 func (c *Catalog) loadProgramRecord(ctx context.Context, seedHash string) (streamProgramRecord, error) {
 	var record streamProgramRecord
-	err := c.readers.QueryRowContext(ctx, "SELECT p.path,p.size,m.seed_hash,m.blocks,p.available FROM programs p JOIN mappings m ON m.root_id=p.root_id AND m.path=p.path WHERE p.root_id=? AND p.program_seed_hash=?", c.rootID, seedHash).
+	err := c.db.Readers.QueryRowContext(ctx, "SELECT p.path,p.size,m.seed_hash,m.blocks,p.available FROM sell_programs p JOIN sell_mappings m ON m.root_id=p.root_id AND m.path=p.path WHERE p.root_id=? AND p.program_seed_hash=?", c.rootID, seedHash).
 		Scan(&record.path, &record.size, &record.seedHash, &record.blockCount, &record.available)
 	if errors.Is(err, sql.ErrNoRows) {
 		return record, ErrProgramNotFound
@@ -593,12 +593,12 @@ func (c *Catalog) loadProgramRecord(ctx context.Context, seedHash string) (strea
 func (c *Catalog) loadNodeRecord(ctx context.Context, programSeedHash string, nodeID uint64, nodeSeedHash string) (streamNodeRecord, error) {
 	var record streamNodeRecord
 	var idText string
-	err := c.readers.QueryRowContext(ctx, "SELECT n.path,n.size,m.seed_hash,m.blocks,n.node_id,n.node_seed_hash,n.kind,n.refs_json,n.conflict,n.available FROM nodes n JOIN mappings m ON m.root_id=n.root_id AND m.path=n.path WHERE n.root_id=? AND n.program_seed_hash=? AND n.node_id=? AND n.node_seed_hash=?",
+	err := c.db.Readers.QueryRowContext(ctx, "SELECT n.path,n.size,m.seed_hash,m.blocks,n.node_id,n.node_seed_hash,n.kind,n.refs_json,n.conflict,n.available FROM sell_nodes n JOIN sell_mappings m ON m.root_id=n.root_id AND m.path=n.path WHERE n.root_id=? AND n.program_seed_hash=? AND n.node_id=? AND n.node_seed_hash=?",
 		c.rootID, programSeedHash, strconv.FormatUint(nodeID, 10), nodeSeedHash).
 		Scan(&record.path, &record.size, &record.seedHash, &record.blockCount, &idText, &record.nodeSeedHash, &record.kind, &record.refsJSON, &record.conflict, &record.available)
 	if errors.Is(err, sql.ErrNoRows) {
 		var conflicting int
-		conflictErr := c.readers.QueryRowContext(ctx, "SELECT COUNT(*) FROM nodes WHERE root_id=? AND program_seed_hash=? AND node_id=? AND conflict=1", c.rootID, programSeedHash, strconv.FormatUint(nodeID, 10)).Scan(&conflicting)
+		conflictErr := c.db.Readers.QueryRowContext(ctx, "SELECT COUNT(*) FROM sell_nodes WHERE root_id=? AND program_seed_hash=? AND node_id=? AND conflict=1", c.rootID, programSeedHash, strconv.FormatUint(nodeID, 10)).Scan(&conflicting)
 		if conflictErr == nil && conflicting > 0 {
 			return record, ErrSequenceConflict
 		}
@@ -625,7 +625,7 @@ func (c *Catalog) mappingEntry(ctx context.Context, path string, size uint64, se
 		return Entry{}, ErrContentUnavailable
 	}
 	var seed []byte
-	if err := c.readers.QueryRowContext(ctx, "SELECT seed FROM mappings WHERE root_id=? AND path=? AND size=? AND seed_hash=?", c.rootID, path, size, seedHash).Scan(&seed); err != nil {
+	if err := c.db.Readers.QueryRowContext(ctx, "SELECT seed FROM sell_mappings WHERE root_id=? AND path=? AND size=? AND seed_hash=?", c.rootID, path, size, seedHash).Scan(&seed); err != nil {
 		return Entry{}, err
 	}
 	entry.Seed = seed
@@ -637,7 +637,7 @@ func (c *Catalog) loadStreamState(ctx context.Context, programSeedHash string) (
 	var hasEnd, contiguous int
 	var conflictCount int
 	var endNodeID, endNodeSeed, latestNodeID, latestNodeSeed string
-	err := c.readers.QueryRowContext(ctx, "SELECT has_end,end_node_id,end_node_seed_hash,contiguous,conflict_count,latest_node_id,latest_node_seed_hash FROM stream_state WHERE root_id=? AND program_seed_hash=?", c.rootID, programSeedHash).
+	err := c.db.Readers.QueryRowContext(ctx, "SELECT has_end,end_node_id,end_node_seed_hash,contiguous,conflict_count,latest_node_id,latest_node_seed_hash FROM sell_stream_state WHERE root_id=? AND program_seed_hash=?", c.rootID, programSeedHash).
 		Scan(&hasEnd, &endNodeID, &endNodeSeed, &contiguous, &conflictCount, &latestNodeID, &latestNodeSeed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return state, nil
@@ -667,17 +667,17 @@ func (c *Catalog) loadStreamState(ctx context.Context, programSeedHash string) (
 
 func (c *Catalog) revokeProgram(ctx context.Context, seedHash, path string) error {
 	return c.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "UPDATE programs SET available=0 WHERE root_id=? AND program_seed_hash=? AND path=?", c.rootID, seedHash, path); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE sell_programs SET available=0 WHERE root_id=? AND program_seed_hash=? AND path=?", c.rootID, seedHash, path); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "UPDATE stream_state SET has_end=0,end_node_id=?,end_node_seed_hash=?,contiguous=0 WHERE root_id=? AND program_seed_hash=?", emptyStreamSeedHash, emptyStreamSeedHash, c.rootID, seedHash)
+		_, err := tx.ExecContext(ctx, "UPDATE sell_stream_state SET has_end=0,end_node_id=?,end_node_seed_hash=?,contiguous=0 WHERE root_id=? AND program_seed_hash=?", emptyStreamSeedHash, emptyStreamSeedHash, c.rootID, seedHash)
 		return err
 	})
 }
 
 func (c *Catalog) revokeNode(ctx context.Context, record streamNodeRecord) error {
 	return c.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "UPDATE nodes SET available=0 WHERE root_id=? AND program_seed_hash=? AND node_id=? AND node_seed_hash=?", c.rootID, record.programSeedHash, strconv.FormatUint(record.nodeID, 10), record.nodeSeedHash); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE sell_nodes SET available=0 WHERE root_id=? AND program_seed_hash=? AND node_id=? AND node_seed_hash=?", c.rootID, record.programSeedHash, strconv.FormatUint(record.nodeID, 10), record.nodeSeedHash); err != nil {
 			return err
 		}
 		return rebuildStreamStateTx(ctx, tx, c.rootID, record.programSeedHash)
@@ -685,7 +685,7 @@ func (c *Catalog) revokeNode(ctx context.Context, record streamNodeRecord) error
 }
 
 func rebuildStreamStateTx(ctx context.Context, tx *sql.Tx, rootID, programSeedHash string) error {
-	rows, err := tx.QueryContext(ctx, "SELECT node_id,node_seed_hash,kind,refs_json,conflict FROM nodes WHERE root_id=? AND program_seed_hash=? AND available=1", rootID, programSeedHash)
+	rows, err := tx.QueryContext(ctx, "SELECT node_id,node_seed_hash,kind,refs_json,conflict FROM sell_nodes WHERE root_id=? AND program_seed_hash=? AND available=1", rootID, programSeedHash)
 	if err != nil {
 		return err
 	}
@@ -711,12 +711,12 @@ func rebuildStreamStateTx(ctx context.Context, tx *sql.Tx, rootID, programSeedHa
 	}
 	state, refConflicts := deriveStreamState(records)
 	for identity := range refConflicts {
-		if _, err := tx.ExecContext(ctx, "UPDATE nodes SET conflict=1 WHERE root_id=? AND program_seed_hash=? AND node_id=? AND node_seed_hash=?", rootID, programSeedHash, strconv.FormatUint(identity.nodeID, 10), identity.nodeSeedHash); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE sell_nodes SET conflict=1 WHERE root_id=? AND program_seed_hash=? AND node_id=? AND node_seed_hash=?", rootID, programSeedHash, strconv.FormatUint(identity.nodeID, 10), identity.nodeSeedHash); err != nil {
 			return err
 		}
 	}
 	var persistedConflicts int
-	if err := tx.QueryRowContext(ctx, "SELECT COUNT(DISTINCT node_id) FROM nodes WHERE root_id=? AND program_seed_hash=? AND conflict=1", rootID, programSeedHash).Scan(&persistedConflicts); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(DISTINCT node_id) FROM sell_nodes WHERE root_id=? AND program_seed_hash=? AND conflict=1", rootID, programSeedHash).Scan(&persistedConflicts); err != nil {
 		return err
 	}
 	if persistedConflicts > state.ConflictCount {
@@ -728,10 +728,10 @@ func rebuildStreamStateTx(ctx context.Context, tx *sql.Tx, rootID, programSeedHa
 		state.EndNodeID = 0
 		state.EndNodeSeed = emptyStreamSeedHash
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM stream_state WHERE root_id=? AND program_seed_hash=?", rootID, programSeedHash); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM sell_stream_state WHERE root_id=? AND program_seed_hash=?", rootID, programSeedHash); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO stream_state(root_id,program_seed_hash,has_end,end_node_id,end_node_seed_hash,contiguous,conflict_count,latest_node_id,latest_node_seed_hash) VALUES(?,?,?,?,?,?,?,?,?)",
+	_, err = tx.ExecContext(ctx, "INSERT INTO sell_stream_state(root_id,program_seed_hash,has_end,end_node_id,end_node_seed_hash,contiguous,conflict_count,latest_node_id,latest_node_seed_hash) VALUES(?,?,?,?,?,?,?,?,?)",
 		rootID, programSeedHash, boolInt(state.HasEnd), strconv.FormatUint(state.EndNodeID, 10), state.EndNodeSeed, boolInt(state.Contiguous), state.ConflictCount,
 		strconv.FormatUint(state.LatestNodeID, 10), state.LatestNodeSeedHash)
 	return err

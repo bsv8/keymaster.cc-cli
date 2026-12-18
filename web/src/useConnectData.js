@@ -26,7 +26,7 @@ export function useConnectData() {
         setPermissions(pm.permissions || []);
       } catch (e) { failures.push(`permissions: ${e?.message || e}`); }
       try {
-        const h = await c.call(undefined, 'connect.history.list', { limit: 200 });
+        const h = await c.historyList({ limit: 200 });
         setHistory(h.events || []);
       } catch (e) { failures.push(`history: ${e?.message || e}`); }
       setErr(failures.length ? `读取失败（显示已知快照）：${failures.join('；')}` : '');

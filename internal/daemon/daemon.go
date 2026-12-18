@@ -31,6 +31,7 @@ import (
 	"github.com/bsv8/keymaster.cc-cli/internal/appconfig"
 	"github.com/bsv8/keymaster.cc-cli/internal/appdeployment"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
+	clidb "github.com/bsv8/keymaster.cc-cli/internal/database"
 	"github.com/bsv8/keymaster.cc-cli/internal/datadir"
 	"github.com/bsv8/keymaster.cc-cli/internal/dlock"
 	"github.com/bsv8/keymaster.cc-cli/internal/events"
@@ -110,6 +111,9 @@ type Daemon struct {
 	deployments *appdeployment.Manager
 	connectMgr  *connect.Manager
 	market      *market.Manager
+	// db 是本钱包实例的统一物理 SQLite（wallet.sqlite），各插件共享；
+	// 生命周期归 Daemon，插件不得自行打开数据库文件。
+	db *clidb.DB
 	// marketCancel 取消 Market 后台任务（首次同步与异步验证）的生命周期；
 	// Close 在释放数据目录锁之前取消并等待其退出。
 	marketCancel context.CancelFunc
@@ -203,19 +207,40 @@ func Open(opts Options) (*Daemon, error) {
 		// initialized and uninitialized starts alike.
 		d.portOverride = opts.PortOverride
 	}
-	d.connectMgr = connect.NewManager(filepath.Join(layout.Dir, "protocol"), filepath.Join(layout.Dir, "apps"))
+	sharedDB, err := clidb.Open(context.Background(), filepath.Join(layout.Dir, "wallet.sqlite"))
+	if err != nil {
+		_ = guard.Release()
+		return nil, fmt.Errorf("daemon: 打开统一数据库失败: %w", err)
+	}
+	d.db = sharedDB
+	d.connectMgr = connect.NewManager(filepath.Join(layout.Dir, "protocol"), filepath.Join(layout.Dir, "apps"), sharedDB)
+	// 付款记录成功落盘/删除后（锁外回调）同步原始活动操作的派生统计。
+	d.connectMgr.Payments().OnMutated = func(rec connect.PaymentRecord, deleted bool) {
+		if deleted {
+			d.syncPaymentActivityDeleted(rec)
+		} else {
+			d.syncPaymentActivity(rec)
+		}
+	}
 	d.deployments = appdeployment.New(filepath.Join(layout.Dir, "apps", "deployments"), d.downloadDeploymentFile, d.invalidateDeployment)
 	d.connectMgr.SetGeneration(d.events.InstanceID())
 	if err := d.connectMgr.Load(); err != nil {
+		_ = sharedDB.Close()
 		_ = guard.Release()
 		return nil, fmt.Errorf("daemon: 加载 App 授权失败: %w", err)
 	}
+	d.reconcilePaymentActivity()
 	if err := d.initMarketManager(); err != nil {
+		_ = sharedDB.Close()
 		_ = guard.Release()
 		return nil, fmt.Errorf("daemon: 加载市场同步状态失败: %w", err)
 	}
 	store := appconfig.New(layout.Dir)
 	releaseAll := func() {
+		if d.db != nil {
+			_ = d.db.Close()
+			d.db = nil
+		}
 		_ = guard.Release()
 	}
 	if layout.HasInitMarkers() {
@@ -244,7 +269,7 @@ func Open(opts Options) (*Daemon, error) {
 			releaseAll()
 			return nil, fmt.Errorf("daemon: 加载任务记录失败: %w", err)
 		}
-		d.roots = newRootsManager(layout, store)
+		d.roots = newRootsManager(layout, store, sharedDB)
 		d.collectors = newCollectorsManager(layout.Dir, store, d.collectorSign)
 		if err := d.roots.openAll(context.Background()); err != nil {
 			// A root that is temporarily inaccessible must show an error, not
@@ -439,6 +464,10 @@ func (d *Daemon) close() error {
 	}
 	if d.roots != nil {
 		d.roots.closeAll()
+	}
+	if d.db != nil {
+		_ = d.db.Close()
+		d.db = nil
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()

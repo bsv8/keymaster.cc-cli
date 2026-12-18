@@ -15,11 +15,11 @@ importers:
         specifier: 2.1.0
         version: 2.1.0
       keymaster-api-protocol:
-        specifier: 0.1.8
-        version: 0.1.8
+        specifier: 0.1.11
+        version: 0.1.11
       keymaster-connect:
-        specifier: 0.7.0
-        version: 0.7.0
+        specifier: 0.8.0
+        version: 0.8.0
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -467,6 +467,10 @@ packages:
   caniuse-lite@1.0.30001833:
     resolution: {integrity: sha512-XJcnnYFV24XmwtjzSWuL0kXxIzVT7o7V3FQevoF/jfMn4AYLhr3FGXAzUwyS82mXyVW6X9i9rb4SgB/jUPPYFA==}
 
+  cborg@5.1.6:
+    resolution: {integrity: sha512-apu/mOSODJ98JXBz3cbiv/gAFX4oaCZQQ53+8b4IPjc1wylYxd8eJis87QP7ic4AOE4O02j02jjfUgVZUJIIvA==}
+    hasBin: true
+
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
 
@@ -516,11 +520,11 @@ packages:
   keyhold@2.1.0:
     resolution: {integrity: sha512-MsphUUVSp9VcpNuO5m7Ug4kd1yhUSr8HUBgZ22EzM0PwwzA1SU8fbf0omgy2apBW7yiVY5yX/7ITd2ow5BDvSQ==}
 
-  keymaster-api-protocol@0.1.8:
-    resolution: {integrity: sha512-4mkkaOw3hKcPVFweisReBgdlHRNY9AOtZFdBKHgqV7BjXzjj1jIHetTKmgPNlpC9S1NFBoMeg5khuiPLB8+7EQ==}
+  keymaster-api-protocol@0.1.11:
+    resolution: {integrity: sha512-kQs7/tSbC2xgcePgBKQyuUP+D056zakCMOBT6AxYlj5T77cYLagdmLtMa1/tVcE1t0lDiUMjeMwCWd2kK+PCdQ==}
 
-  keymaster-connect@0.7.0:
-    resolution: {integrity: sha512-Xwa/ZwKIBBBa81QwTLZAWz4e/lvyyQkiBCBe0PIHiok0STT+fr6DUvTfI+3OB8AM8Rg/tPpsD897zOCRoKqnyA==}
+  keymaster-connect@0.8.0:
+    resolution: {integrity: sha512-ekTCIneqnfP9CmcoGzuot2MKd6u4Xz4jTHEajp5CIcQtBxRBR5/pqe+Z0wVZbT/w1LkirN+sVOdiRi7nbyyjnQ==}
     engines: {node: '>=20.19'}
 
   loose-envify@1.4.0:
@@ -964,6 +968,8 @@ snapshots:
 
   caniuse-lite@1.0.30001833: {}
 
+  cborg@5.1.6: {}
+
   convert-source-map@2.0.0: {}
 
   debug@4.4.3:
@@ -1015,12 +1021,13 @@ snapshots:
     dependencies:
       '@noble/curves': 2.5.0
 
-  keymaster-api-protocol@0.1.8: {}
+  keymaster-api-protocol@0.1.11: {}
 
-  keymaster-connect@0.7.0:
+  keymaster-connect@0.8.0:
     dependencies:
       '@noble/curves': 2.5.0
       '@noble/hashes': 2.5.0
+      cborg: 5.1.6
 
   loose-envify@1.4.0:
     dependencies:

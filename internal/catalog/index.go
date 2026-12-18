@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,7 +16,7 @@ import (
 	"sync"
 
 	masterseed "github.com/bsv8/MasterSeed"
-	_ "modernc.org/sqlite"
+	clidb "github.com/bsv8/keymaster.cc-cli/internal/database"
 )
 
 // Entry 的名称、路径和长度来自磁盘；内容身份来自已完成的 SQLite 映射。
@@ -94,14 +93,13 @@ type mutation struct {
 	done  chan error
 }
 
-// Database is the Sell plugin's single SQLite owner and write queue.
+// Database is the Sell plugin's view over the shared wallet SQLite
+// (physical file owned by internal/database) and its serial write queue.
+// Its tables carry the sell_ prefix inside the unified database.
 type Database struct {
-	path     string
-	readers  *sql.DB
-	writer   *sql.DB
+	db       *clidb.DB
 	jobs     chan mutation
 	finished chan struct{}
-	dbLock   *os.File
 }
 
 // Catalog is a root-scoped view; closing it never closes other roots' database.
@@ -117,57 +115,18 @@ type Catalog struct {
 	faults    map[string]string
 }
 
-func OpenDatabase(ctx context.Context, database string) (*Database, error) {
-	database, err := filepath.Abs(database)
-	if err != nil {
-		return nil, err
+// NewDatabase 在统一物理数据库上初始化售卖表（sell_ 前缀）并启动写队列。
+// 物理文件、连接与生命周期归 internal/database，本类型只拥有售卖业务写入队列。
+func NewDatabase(ctx context.Context, shared *clidb.DB) (*Database, error) {
+	if shared == nil {
+		return nil, errors.New("catalog: shared database required")
 	}
-	if err := os.MkdirAll(filepath.Dir(database), 0700); err != nil {
-		return nil, err
-	}
-	c := &Database{path: database, jobs: make(chan mutation, 64), finished: make(chan struct{})}
-	fail := func(err error) (*Database, error) {
-		if c.readers != nil {
-			c.readers.Close()
-		}
-		if c.writer != nil {
-			c.writer.Close()
-		}
-		if c.dbLock != nil {
-			c.dbLock.Close()
-		}
-		return nil, err
-	}
-	c.dbLock, err = os.OpenFile(database+".lock", os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil {
-		return fail(err)
-	}
-	if err := lockExclusiveNB(c.dbLock, "database"); err != nil {
-		return fail(err)
-	}
-	// 先限制主库权限；WAL/SHM 继承 SQLite 主文件的权限。
-	file, err := os.OpenFile(database, os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil {
-		return fail(err)
-	}
-	if err := file.Chmod(0600); err != nil {
-		file.Close()
-		return fail(err)
-	}
-	file.Close()
-	u := &url.URL{Scheme: "file", Path: database}
-	c.writer, err = sql.Open("sqlite", u.String()+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)")
-	if err != nil {
-		return fail(err)
-	}
-	c.writer.SetMaxOpenConns(1)
-	go c.writeLoop()
-	// 包括 schema 和初始化在内的所有写入都排队，不存在第二条写路径。
-	err = c.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS catalog_meta (root_id TEXT PRIMARY KEY, root TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS mappings (root_id TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, seed_hash TEXT NOT NULL, blocks INTEGER NOT NULL, seed BLOB NOT NULL, PRIMARY KEY(root_id,path));
-CREATE INDEX IF NOT EXISTS mappings_seed ON mappings(root_id,seed_hash,path);
-CREATE TABLE IF NOT EXISTS programs (
+	// Schema 版本登记与建表在统一管理器同一事务内完成；随后才启动写队列，
+	// 所有业务写入仍经队列串行执行，不存在第二条业务写路径。
+	if err := shared.EnsureSchema(ctx, "sell", 1, []string{"sell_mappings", "sell_catalog_meta", "sell_programs", "sell_nodes", "sell_stream_state"}, []string{`CREATE TABLE IF NOT EXISTS sell_catalog_meta (root_id TEXT PRIMARY KEY, root TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sell_mappings (root_id TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, seed_hash TEXT NOT NULL, blocks INTEGER NOT NULL, seed BLOB NOT NULL, PRIMARY KEY(root_id,path));
+CREATE INDEX IF NOT EXISTS sell_mappings_seed ON sell_mappings(root_id,seed_hash,path);
+CREATE TABLE IF NOT EXISTS sell_programs (
  root_id TEXT NOT NULL,
  program_seed_hash TEXT NOT NULL,
  path TEXT NOT NULL,
@@ -175,7 +134,7 @@ CREATE TABLE IF NOT EXISTS programs (
  available INTEGER NOT NULL,
  PRIMARY KEY(root_id,program_seed_hash)
 );
-CREATE TABLE IF NOT EXISTS nodes (
+CREATE TABLE IF NOT EXISTS sell_nodes (
  root_id TEXT NOT NULL,
  program_seed_hash TEXT NOT NULL,
  node_id TEXT NOT NULL,
@@ -188,8 +147,8 @@ CREATE TABLE IF NOT EXISTS nodes (
  available INTEGER NOT NULL,
  PRIMARY KEY(root_id,program_seed_hash,node_id,node_seed_hash)
 );
-CREATE INDEX IF NOT EXISTS nodes_program ON nodes(root_id,program_seed_hash,node_id);
-CREATE TABLE IF NOT EXISTS stream_state (
+CREATE INDEX IF NOT EXISTS sell_nodes_program ON sell_nodes(root_id,program_seed_hash,node_id);
+CREATE TABLE IF NOT EXISTS sell_stream_state (
  root_id TEXT NOT NULL,
  program_seed_hash TEXT NOT NULL,
  has_end INTEGER NOT NULL,
@@ -200,27 +159,11 @@ CREATE TABLE IF NOT EXISTS stream_state (
  latest_node_id TEXT NOT NULL,
  latest_node_seed_hash TEXT NOT NULL,
  PRIMARY KEY(root_id,program_seed_hash)
-);`)
-		if err != nil {
-			return err
-		}
-		return nil
-	})
-	if err != nil {
-		close(c.jobs)
-		<-c.finished
-		return fail(err)
+);`}); err != nil {
+		return nil, err
 	}
-	c.readers, err = sql.Open("sqlite", u.String()+"?mode=ro&_pragma=busy_timeout(5000)")
-	if err == nil {
-		c.readers.SetMaxOpenConns(4)
-		err = c.readers.PingContext(ctx)
-	}
-	if err != nil {
-		close(c.jobs)
-		<-c.finished
-		return fail(err)
-	}
+	c := &Database{db: shared, jobs: make(chan mutation, 64), finished: make(chan struct{})}
+	go c.writeLoop()
 	return c, nil
 }
 
@@ -245,7 +188,7 @@ func (d *Database) OpenRoot(ctx context.Context, id, root string) (*Catalog, err
 	if !info.IsDir() {
 		return nil, errors.New("catalog: root is not a directory")
 	}
-	relative, err := filepath.Rel(root, d.path)
+	relative, err := filepath.Rel(root, d.db.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -261,11 +204,11 @@ func (d *Database) OpenRoot(ctx context.Context, id, root string) (*Catalog, err
 		return nil, err
 	}
 	err = d.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO catalog_meta(root_id,root) VALUES(?,?)", id, root); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO sell_catalog_meta(root_id,root) VALUES(?,?)", id, root); err != nil {
 			return err
 		}
 		var saved string
-		if err := tx.QueryRowContext(ctx, "SELECT root FROM catalog_meta WHERE root_id=?", id).Scan(&saved); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT root FROM sell_catalog_meta WHERE root_id=?", id).Scan(&saved); err != nil {
 			return err
 		}
 		if saved != root {
@@ -280,18 +223,19 @@ func (d *Database) OpenRoot(ctx context.Context, id, root string) (*Catalog, err
 	return &Catalog{Database: d, Root: root, rootID: id, rootLock: lock, faults: map[string]string{}}, nil
 }
 
-// Close is called only after all root views and their requests have drained.
+// Close stops the sell write queue. The shared physical database is owned
+// and closed by the daemon's unified database manager, not here.
 func (d *Database) Close() error {
 	close(d.jobs)
 	<-d.finished
-	return errors.Join(d.readers.Close(), d.writer.Close(), d.dbLock.Close())
+	return nil
 }
 
 // writeLoop 只执行短事务；大文件读取和哈希计算在事务外，提交时只核对文件属性。
 func (c *Database) writeLoop() {
 	defer close(c.finished)
 	for job := range c.jobs {
-		tx, err := c.writer.BeginTx(job.ctx, nil)
+		tx, err := c.db.Writer.BeginTx(job.ctx, nil)
 		if err == nil {
 			err = job.apply(tx)
 			if err == nil {
@@ -379,7 +323,7 @@ func (c *Catalog) List(ctx context.Context) ([]*Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	tx, err := c.readers.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	tx, err := c.db.Readers.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
@@ -388,7 +332,7 @@ func (c *Catalog) List(ctx context.Context) ([]*Entry, error) {
 		if entry.Error != "" {
 			continue
 		}
-		err := tx.QueryRowContext(ctx, "SELECT seed_hash,blocks FROM mappings WHERE root_id=? AND path=? AND size=?", c.rootID, entry.RelativePath, entry.Size).Scan(&entry.SeedHashHex, &entry.BlockCount)
+		err := tx.QueryRowContext(ctx, "SELECT seed_hash,blocks FROM sell_mappings WHERE root_id=? AND path=? AND size=?", c.rootID, entry.RelativePath, entry.Size).Scan(&entry.SeedHashHex, &entry.BlockCount)
 		if err == nil {
 			entry.State = "ready"
 		} else if !errors.Is(err, sql.ErrNoRows) {
@@ -412,7 +356,7 @@ func (c *Catalog) Preferred(ctx context.Context, hash string) (*Entry, error) {
 	if c.closed {
 		return nil, errors.New("catalog: closed")
 	}
-	rows, err := c.readers.QueryContext(ctx, "SELECT path,size,seed_hash,blocks,seed FROM mappings WHERE root_id=? AND seed_hash=? ORDER BY path", c.rootID, hash)
+	rows, err := c.db.Readers.QueryContext(ctx, "SELECT path,size,seed_hash,blocks,seed FROM sell_mappings WHERE root_id=? AND seed_hash=? ORDER BY path", c.rootID, hash)
 	if err != nil {
 		return nil, err
 	}
@@ -468,7 +412,7 @@ func (c *Catalog) Refresh(ctx context.Context, force bool) (Report, error) {
 		}
 		seen[entry.RelativePath] = true
 		var savedSize uint64
-		err := c.readers.QueryRowContext(ctx, "SELECT size FROM mappings WHERE root_id=? AND path=?", c.rootID, entry.RelativePath).Scan(&savedSize)
+		err := c.db.Readers.QueryRowContext(ctx, "SELECT size FROM sell_mappings WHERE root_id=? AND path=?", c.rootID, entry.RelativePath).Scan(&savedSize)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return report, err
 		}
@@ -483,7 +427,7 @@ func (c *Catalog) Refresh(ctx context.Context, force bool) (Report, error) {
 		}
 		// 先撤下旧身份，再计算；计算失败不能继续发布旧映射。
 		if err := c.write(ctx, func(tx *sql.Tx) error {
-			_, err := tx.ExecContext(ctx, "DELETE FROM mappings WHERE root_id=? AND path=?", c.rootID, entry.RelativePath)
+			_, err := tx.ExecContext(ctx, "DELETE FROM sell_mappings WHERE root_id=? AND path=?", c.rootID, entry.RelativePath)
 			return err
 		}); err != nil {
 			return report, err
@@ -501,7 +445,7 @@ func (c *Catalog) Refresh(ctx context.Context, force bool) (Report, error) {
 			if !info.Mode().IsRegular() || uint64(info.Size()) != entry.Size {
 				return errors.New("catalog: source length changed before publishing")
 			}
-			_, err = tx.ExecContext(ctx, "INSERT INTO mappings(root_id,path,size,seed_hash,blocks,seed) VALUES(?,?,?,?,?,?)", c.rootID, entry.RelativePath, entry.Size, entry.SeedHashHex, entry.BlockCount, entry.Seed)
+			_, err = tx.ExecContext(ctx, "INSERT INTO sell_mappings(root_id,path,size,seed_hash,blocks,seed) VALUES(?,?,?,?,?,?)", c.rootID, entry.RelativePath, entry.Size, entry.SeedHashHex, entry.BlockCount, entry.Seed)
 			return err
 		})
 		if err != nil {
@@ -511,7 +455,7 @@ func (c *Catalog) Refresh(ctx context.Context, force bool) (Report, error) {
 	}
 	// 仅完整列目录成功后清理消失路径，不据数据库构建文件树。
 	err = c.write(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, "SELECT path FROM mappings WHERE root_id=?", c.rootID)
+		rows, err := tx.QueryContext(ctx, "SELECT path FROM sell_mappings WHERE root_id=?", c.rootID)
 		if err != nil {
 			return err
 		}
@@ -532,7 +476,7 @@ func (c *Catalog) Refresh(ctx context.Context, force bool) (Report, error) {
 			return err
 		}
 		for _, path := range removed {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM mappings WHERE root_id=? AND path=?", c.rootID, path); err != nil {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM sell_mappings WHERE root_id=? AND path=?", c.rootID, path); err != nil {
 				return err
 			}
 		}

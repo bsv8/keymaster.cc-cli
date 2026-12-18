@@ -133,7 +133,7 @@ func (d *Daemon) persistNewWallet(network, pubHex, auth string, keyRaw []byte) *
 	// 重载后台状态为已锁定（需解锁后可用）。
 	tasks := newTaskManager(d.layout, store)
 	tasks.events = d.events
-	roots := newRootsManager(d.layout, store)
+	roots := newRootsManager(d.layout, store, d.db)
 	collectors := newCollectorsManager(d.layout.Dir, store, d.collectorSign)
 	if err := roots.openAll(context.Background()); err != nil {
 		fmt.Fprintf(os.Stderr, "km: 初始化售卖目录: %v\n", err)

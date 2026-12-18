@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/bsv8/StreamSeed/manifest"
-	"github.com/bsv8/keymaster.cc-cli/connectenvelope"
-	"github.com/fxamacker/cbor/v2"
+	"github.com/bsv8/KeymasterConnect/go"
+	"crypto/rand"
 )
 
 var liveSessionPattern = regexp.MustCompile(`^live_[A-Za-z0-9_-]{1,96}$`)
@@ -96,15 +96,13 @@ func (a *Aunel) Login(ctx context.Context, privateKey, publicKey []byte, network
 	if err != nil || len(challenge) != 32 {
 		return fmt.Errorf("Aunel 登录挑战无效")
 	}
-	mode, err := cbor.CanonicalEncOptions().EncMode()
-	if err != nil {
+	now := time.Now().Unix()
+	requestIDBytes := make([]byte, 16)
+	if _, err := rand.Read(requestIDBytes); err != nil {
 		return err
 	}
-	envelope, err := mode.Marshal([]any{"keymaster.connect.login-proof.v1", a.origin.String(), publicKey, network, challenge})
-	if err != nil {
-		return err
-	}
-	signature, err := connectenvelope.SignCompact(privateKey, envelope)
+	// 程序化登录无已验证 App 身份：app 字段填钱包公钥仅满足信封形状，服务端不以此绑定应用。
+	envelope, signature, err := connectenvelope.BuildLoginProofSigned(privateKey, hex.EncodeToString(requestIDBytes), hex.EncodeToString(publicKey), a.origin.String(), hex.EncodeToString(publicKey), network, now, now+300, challengeReply.Challenge)
 	if err != nil {
 		return err
 	}

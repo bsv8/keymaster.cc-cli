@@ -31,7 +31,17 @@ const (
 	PaymentAlreadyKnown PaymentStatus = "already_known"
 )
 
-// PaymentRecord 为持久幂等记录；RawHex 为冻结的已签名交易原文（批准前冻结，批准后原样广播）。
+// MapPublicationPlan 为钱包生成的 MAP v1 计划（原始协议分支 + 作者），
+// 执行附签必须同时核对 OutputKind 与本计划，禁止由脚本内容反向推断授权。
+type MapPublicationPlan struct {
+	Type               string `json:"type"`
+	Format             string `json:"format"`
+	Content            string `json:"content"`
+	Father             string `json:"father,omitempty"`
+	AuthorPublicKeyHex string `json:"authorPublicKeyHex"`
+}
+
+// PaymentRecord 为持久幂等记录；RawHex 在批准后为已签名交易原文（先落盘再广播）。
 // AuthorizationID/Generation 为创建时的原授权快照，
 // 广播前必须复核原授权及运行代际，不能借新授权继续旧申请。
 type PaymentRecord struct {
@@ -45,7 +55,15 @@ type PaymentRecord struct {
 	AuthorizationID   string          `json:"authorizationId,omitempty"`
 	Generation        string          `json:"generation,omitempty"`
 	ApprovalID        string          `json:"approvalId,omitempty"`
+	// ActivityOperationID/ActivityTotalSats 为与原始付款活动操作的持久关联
+	// （内部审计，不进入公开回执）；状态变化经变更回调同步派生统计。
+	ActivityOperationID string `json:"activityOperationId,omitempty"`
+	ActivityTotalSats   string `json:"activityTotalSats,omitempty"`
 	RequestDigest     string          `json:"requestDigest"`
+	OutputKind        string          `json:"outputKind,omitempty"`
+	ProtocolVersion   int             `json:"protocolVersion,omitempty"`
+	MapPublication    *MapPublicationPlan `json:"mapPublication,omitempty"`
+	TemplateDigest    string          `json:"templateDigest,omitempty"`
 	Outputs           []PaymentOutput `json:"outputs"`
 	Status            PaymentStatus   `json:"status"`
 	Txid              string          `json:"txid,omitempty"`
@@ -62,6 +80,27 @@ type PaymentStore struct {
 	mu    sync.Mutex
 	path  string
 	byKey map[string]PaymentRecord
+	// OnMutated 在记录成功落盘后于锁外回调（deleted=true 表示记录已被删除）；
+	// 守护进程用它同步原始付款活动操作的派生统计。
+	OnMutated func(rec PaymentRecord, deleted bool)
+}
+
+func (s *PaymentStore) notify(rec PaymentRecord, deleted bool) {
+	cb := s.OnMutated
+	if cb != nil {
+		cb(rec, deleted)
+	}
+}
+
+// List 返回全部付款记录快照（启动校正扫描用）。
+func (s *PaymentStore) List() []PaymentRecord {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]PaymentRecord, 0, len(s.byKey))
+	for _, r := range s.byKey {
+		out = append(out, r)
+	}
+	return out
 }
 
 func NewPaymentStore(pluginDir string) *PaymentStore {
@@ -121,8 +160,8 @@ func (s *PaymentStore) Get(key string) (PaymentRecord, bool) {
 
 func (s *PaymentStore) Put(r PaymentRecord) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if r.Key == "" {
+		s.mu.Unlock()
 		return fmt.Errorf("缺少 payment key")
 	}
 	now := time.Now().UnixMilli()
@@ -139,8 +178,11 @@ func (s *PaymentStore) Put(r PaymentRecord) error {
 		} else {
 			delete(s.byKey, r.Key)
 		}
+		s.mu.Unlock()
 		return err
 	}
+	s.mu.Unlock()
+	s.notify(r, false)
 	return nil
 }
 
@@ -148,16 +190,19 @@ func (s *PaymentStore) Put(r PaymentRecord) error {
 // 持久化失败时返回 error 并回滚内存，调用方按内部错误处理。
 func (s *PaymentStore) Delete(key string) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	prev, ok := s.byKey[key]
 	if !ok {
+		s.mu.Unlock()
 		return nil
 	}
 	delete(s.byKey, key)
 	if err := s.saveLocked(); err != nil {
 		s.byKey[key] = prev
+		s.mu.Unlock()
 		return err
 	}
+	s.mu.Unlock()
+	s.notify(prev, true)
 	return nil
 }
 
@@ -165,19 +210,23 @@ func (s *PaymentStore) Delete(key string) error {
 // 用于清理本流程创建的占位，避免误删后续状态。落盘失败回滚内存并返回 error。
 func (s *PaymentStore) DeleteIfUnchanged(key string, base PaymentRecord) (ok bool, err error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	cur, found := s.byKey[key]
 	if !found {
+		s.mu.Unlock()
 		return true, nil
 	}
 	if cur.PaymentID != base.PaymentID || cur.Status != base.Status || cur.RequestDigest != base.RequestDigest || cur.RawHex != base.RawHex || cur.ApprovalID != base.ApprovalID {
+		s.mu.Unlock()
 		return false, nil
 	}
 	delete(s.byKey, key)
 	if err := s.saveLocked(); err != nil {
 		s.byKey[key] = cur
+		s.mu.Unlock()
 		return false, err
 	}
+	s.mu.Unlock()
+	s.notify(cur, true)
 	return true, nil
 }
 
@@ -187,15 +236,17 @@ func (s *PaymentStore) DeleteIfUnchanged(key string, base PaymentRecord) (ok boo
 // 都说明已有更新（审批决定、执行终态、重启收敛）先发生，本次写入必须放弃。
 func (s *PaymentStore) PutIfUnchanged(key string, base, next PaymentRecord) (ok bool, cur PaymentRecord, err error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	cur, found := s.byKey[key]
 	if !found {
+		s.mu.Unlock()
 		return false, PaymentRecord{}, nil
 	}
 	if cur.PaymentID != base.PaymentID || cur.Status != base.Status || cur.RequestDigest != base.RequestDigest || cur.RawHex != base.RawHex || cur.ApprovalID != base.ApprovalID {
+		s.mu.Unlock()
 		return false, cur, nil
 	}
 	if next.Key == "" {
+		s.mu.Unlock()
 		return false, cur, fmt.Errorf("缺少 payment key")
 	}
 	now := time.Now().UnixMilli()
@@ -209,8 +260,12 @@ func (s *PaymentStore) PutIfUnchanged(key string, base, next PaymentRecord) (ok 
 		// 调用方看到 ok=false 会误以为是并发冲突而静默跳过收尾，
 		// 冻结资金将在当前进程中持续冻结。
 		s.byKey[key] = cur
+		s.mu.Unlock()
 		return false, cur, err
 	}
+	s.mu.Unlock()
+	// 仅在成功落盘后同步活动统计；条件写冲突走上面的未写入路径，不触发。
+	s.notify(next, false)
 	return true, next, nil
 }
 
@@ -219,11 +274,12 @@ func (s *PaymentStore) PutIfUnchanged(key string, base, next PaymentRecord) (ok 
 // 并发相同 ID 不会重复选币、重复冻结或覆盖付款计划。
 func (s *PaymentStore) Claim(r PaymentRecord, maxPending int) (created bool, existing PaymentRecord, err error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if r.Key == "" {
+		s.mu.Unlock()
 		return false, PaymentRecord{}, fmt.Errorf("缺少 payment key")
 	}
 	if cur, ok := s.byKey[r.Key]; ok {
+		s.mu.Unlock()
 		return false, cur, nil
 	}
 	if maxPending > 0 {
@@ -236,6 +292,7 @@ func (s *PaymentStore) Claim(r PaymentRecord, maxPending int) (created bool, exi
 			}
 		}
 		if n >= maxPending {
+			s.mu.Unlock()
 			return false, PaymentRecord{}, fmt.Errorf("payment-pending-limit")
 		}
 	}
@@ -247,8 +304,11 @@ func (s *PaymentStore) Claim(r PaymentRecord, maxPending int) (created bool, exi
 	s.byKey[r.Key] = r
 	if err := s.saveLocked(); err != nil {
 		delete(s.byKey, r.Key)
+		s.mu.Unlock()
 		return false, PaymentRecord{}, err
 	}
+	s.mu.Unlock()
+	s.notify(r, false)
 	return true, r, nil
 }
 
@@ -260,8 +320,7 @@ func (s *PaymentStore) Claim(r PaymentRecord, maxPending int) (created bool, exi
 // unknown/not_signed/failed/accepted/already_known 不动。
 func (s *PaymentStore) ReconcileAfterRestart() error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	changed := false
+	var changedRecords []PaymentRecord
 	now := time.Now().UnixMilli()
 	for key, r := range s.byKey {
 		if r.Status != PaymentPending {
@@ -272,7 +331,7 @@ func (s *PaymentStore) ReconcileAfterRestart() error {
 			r.Reason = "interrupted"
 			r.UpdatedAt = now
 			s.byKey[key] = r
-			changed = true
+			changedRecords = append(changedRecords, r)
 			continue
 		}
 		if r.ApprovalID == "" {
@@ -280,7 +339,7 @@ func (s *PaymentStore) ReconcileAfterRestart() error {
 			r.Reason = "interrupted"
 			r.UpdatedAt = now
 			s.byKey[key] = r
-			changed = true
+			changedRecords = append(changedRecords, r)
 			continue
 		}
 		r.Status = PaymentUnknown
@@ -289,12 +348,21 @@ func (s *PaymentStore) ReconcileAfterRestart() error {
 		}
 		r.UpdatedAt = now
 		s.byKey[key] = r
-		changed = true
+		changedRecords = append(changedRecords, r)
 	}
-	if !changed {
+	if len(changedRecords) == 0 {
+		s.mu.Unlock()
 		return nil
 	}
-	return s.saveLocked()
+	err := s.saveLocked()
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	for _, r := range changedRecords {
+		s.notify(r, false)
+	}
+	return nil
 }
 
 // CountPending 统计同身份下非终态记录数，用于限流。
@@ -325,12 +393,19 @@ func PaymentRequestKey(identityKey, clientRequestID string) string {
 }
 
 // PaymentRequestDigest 按规范化 outputs 计算：顺序、金额、脚本；同 ID 换内容仍冲突。
-func PaymentRequestDigest(identityKey, clientRequestID string, outputs []PaymentOutput, assetID string) string {
-	norm := make([]any, 0, len(outputs))
-	for _, o := range outputs {
-		norm = append(norm, []any{o.Amount, lowerHex(o.Script)})
+func PaymentRequestDigest(identityKey, clientRequestID string, outputs []PaymentOutput, assetID string, plan *MapPublicationPlan) string {
+	kind := "script"
+	var norm []any
+	if plan != nil {
+		kind = "map-publication"
+		norm = []any{[]any{"map", 1, plan.Type, plan.Format, plan.Content, plan.Father}}
+	} else {
+		norm = make([]any, 0, len(outputs))
+		for _, o := range outputs {
+			norm = append(norm, []any{o.Amount, lowerHex(o.Script)})
+		}
 	}
-	raw, _ := json.Marshal([]any{"keymaster.connect-payment-request.v1", identityKey, clientRequestID, norm, assetID})
+	raw, _ := json.Marshal([]any{"keymaster.connect-payment-request.v1", kind, identityKey, clientRequestID, norm, assetID})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }

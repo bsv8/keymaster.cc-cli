@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
@@ -69,6 +70,111 @@ func (d *Daemon) opConnectHistoryList(ctx context.Context, p kmapi.ConnectHistor
 			limit = 1000
 		}
 	}
+	kind := ""
+	if p.Kind != nil {
+		kind = *p.Kind
+	}
+	store := d.activityStore()
+	switch kind {
+	case "sessions":
+		if store == nil {
+			return nil, errDetail(kmapi.ErrInternal, "活动记录未就绪")
+		}
+		if connect.ApplicationKey(appKey) == "" {
+			return nil, errDetail(kmapi.ErrBadRequest, "已验证 App 公钥必填")
+		}
+		cursor := ""
+		if p.Cursor != nil {
+			cursor = *p.Cursor
+		}
+		sessions, nextCursor, err := store.ListSessions(appKey, cursor, limit)
+		if err != nil {
+			return nil, errDetail(kmapi.ErrInternal, "活动记录读取失败")
+		}
+		out := make([]map[string]any, 0, len(sessions))
+		for _, s := range sessions {
+			m := map[string]any{
+				"id": s.ID, "applicationKey": s.AppKey, "origin": s.Origin, "status": s.Status,
+				"startedAt": s.StartedAt, "operationCount": s.OperationCount,
+				"signCount": s.SignCount, "spendSats": s.SpendSats, "pendingSats": s.PendingSats,
+			}
+			if s.AppName != "" {
+				m["appName"] = s.AppName
+			}
+			if s.Network != "" {
+				m["network"] = s.Network
+			}
+			if s.BindingID != "" {
+				m["bindingId"] = s.BindingID
+			}
+			if s.EndedAt != 0 {
+				m["endedAt"] = s.EndedAt
+			}
+			if s.EndReason != "" {
+				m["endReason"] = s.EndReason
+			}
+			out = append(out, m)
+		}
+		resp := map[string]any{"sessions": out}
+		if nextCursor != "" {
+			resp["nextCursor"] = nextCursor
+		}
+		return resp, nil
+	case "operations":
+		if store == nil {
+			return nil, errDetail(kmapi.ErrInternal, "活动记录未就绪")
+		}
+		sessionID := ""
+		if p.SessionID != nil {
+			sessionID = *p.SessionID
+		}
+		if sessionID == "" {
+			return nil, errDetail(kmapi.ErrBadRequest, "sessionId 必填")
+		}
+		session, ok := store.GetSession(sessionID)
+		if !ok || (appKey != "" && session.AppKey != appKey) {
+			return nil, errDetail(kmapi.ErrNotFound, "活动会话不存在")
+		}
+		cursor := ""
+		if p.Cursor != nil {
+			cursor = *p.Cursor
+		}
+		ops, nextCursor, err := store.ListOperations(sessionID, cursor, limit)
+		if err != nil {
+			return nil, errDetail(kmapi.ErrInternal, "活动记录读取失败")
+		}
+		out := make([]map[string]any, 0, len(ops))
+		for _, op := range ops {
+			out = append(out, activityOperationView(op, false))
+		}
+		resp := map[string]any{"operations": out}
+		if nextCursor != "" {
+			resp["nextCursor"] = nextCursor
+		}
+		return resp, nil
+	case "operation":
+		if store == nil {
+			return nil, errDetail(kmapi.ErrInternal, "活动记录未就绪")
+		}
+		operationID := ""
+		if p.OperationID != nil {
+			operationID = *p.OperationID
+		}
+		if operationID == "" {
+			return nil, errDetail(kmapi.ErrBadRequest, "operationId 必填")
+		}
+		op, ok := store.GetOperation(operationID)
+		if !ok {
+			return nil, errDetail(kmapi.ErrNotFound, "活动操作不存在")
+		}
+		if appKey != "" {
+			session, sok := store.GetSession(op.SessionID)
+			if !sok || session.AppKey != appKey {
+				return nil, errDetail(kmapi.ErrNotFound, "活动操作不存在")
+			}
+		}
+		return map[string]any{"operation": activityOperationView(op, true)}, nil
+	}
 	events := d.connectMgr.History().List(appKey, limit)
 	out := make([]map[string]any, 0, len(events))
 	for _, e := range events {
@@ -79,6 +185,43 @@ func (d *Daemon) opConnectHistoryList(ctx context.Context, p kmapi.ConnectHistor
 		})
 	}
 	return map[string]any{"events": out}, nil
+}
+
+func activityOperationView(op connect.ActivityOperation, withMessages bool) map[string]any {
+	m := map[string]any{
+		"id": op.ID, "sessionId": op.SessionID, "kind": op.Kind,
+		"receivedAt": op.ReceivedAt,
+	}
+	if op.RequestID != "" {
+		m["requestId"] = op.RequestID
+	}
+	if op.Method != "" {
+		m["method"] = op.Method
+	}
+	if op.FinishedAt != 0 {
+		m["finishedAt"] = op.FinishedAt
+	}
+	if op.Outcome != "" {
+		m["outcome"] = op.Outcome
+	}
+	if len(op.Facts) > 0 {
+		m["facts"] = op.Facts
+	}
+	if op.ApprovalID != "" {
+		m["approvalId"] = op.ApprovalID
+	}
+	if withMessages {
+		if len(op.RequestMessage) > 0 {
+			m["requestMessage"] = op.RequestMessage
+		}
+		if len(op.ResultMessage) > 0 {
+			m["resultMessage"] = op.ResultMessage
+		}
+		if len(op.EventMessage) > 0 {
+			m["eventMessage"] = op.EventMessage
+		}
+	}
+	return m
 }
 
 func (d *Daemon) opConnectAppsList(ctx context.Context) (any, *kmapi.ErrorDetail) {
@@ -181,6 +324,9 @@ func (d *Daemon) opConnectConnectionPause(ctx context.Context, p kmapi.ConnectCo
 	_ = a
 	if d.connectMgr.Connections() != nil {
 		d.connectMgr.Connections().Close(p.AuthorizationID)
+	}
+	if store := d.activityStore(); store != nil {
+		_ = store.EndSessionsByAuthorization(p.AuthorizationID, "window-close", time.Now().UnixMilli())
 	}
 	d.publishConnect()
 	return kmapi.Ok{Ok: true}, nil
