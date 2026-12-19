@@ -15,8 +15,10 @@ import (
 	"github.com/bsv-blockchain/go-sdk/script"
 	"github.com/bsv-blockchain/go-sdk/transaction"
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
+	"github.com/bsv8/keymaster.cc-cli/internal/appconfig"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 	"github.com/bsv8/keymaster.cc-cli/internal/mapv1"
+	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 	"github.com/bsv8/keymaster.cc-cli/internal/settingsdefaults"
 	"github.com/bsv8/keymaster.cc-cli/internal/wallet"
 	"github.com/bsv8/keymaster.cc-cli/internal/woc"
@@ -175,217 +177,57 @@ func (d *Daemon) deleteHeld(key string) (*heldPayment, bool) {
 	return h, ok
 }
 
-// parseMapPublicationRequest 严格校验 MAP v1 协议输出分支；无 protocol 字段时 present=false。
-func parseMapPublicationRequest(params map[string]any) (string, mapv1.PublicationData, bool, error) {
-	var empty mapv1.PublicationData
-	rawID, ok := params["clientRequestId"].(string)
-	if !ok || len(rawID) > 128 {
-		return "", empty, false, fmt.Errorf("clientRequestId 非法")
-	}
-	for _, c := range rawID {
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == ':' || c == '-') {
-			return "", empty, false, fmt.Errorf("clientRequestId 非法")
-		}
-	}
-	arr, ok := params["outputs"].([]any)
-	if !ok || len(arr) == 0 {
-		return "", empty, false, fmt.Errorf("outputs 必须是非空数组")
-	}
-	present := false
-	for _, item := range arr {
-		if m, ok := item.(map[string]any); ok {
-			if _, has := m["protocol"]; has {
-				present = true
-			}
-		}
-	}
-	if !present {
-		return rawID, empty, false, nil
-	}
-	if len(arr) != 1 {
-		return "", empty, true, fmt.Errorf("MAP 发布必须且只能包含一个输出")
-	}
-	m, ok := arr[0].(map[string]any)
-	if !ok || len(m) != 4 {
-		return "", empty, true, fmt.Errorf("MAP 输出字段非法")
-	}
-	for k := range m {
-		if k != "amount" && k != "protocol" && k != "version" && k != "data" {
-			return "", empty, true, fmt.Errorf("MAP 输出含不支持字段")
-		}
-	}
-	amountOK := false
-	switch v := m["amount"].(type) {
-	case float64:
-		amountOK = v == 0
-	case int:
-		amountOK = v == 0
-	case int64:
-		amountOK = v == 0
-	}
-	versionOK := false
-	switch v := m["version"].(type) {
-	case float64:
-		versionOK = v == 1
-	case int:
-		versionOK = v == 1
-	case int64:
-		versionOK = v == 1
-	}
-	if !amountOK || m["protocol"] != "keymaster.map.publication" || !versionOK {
-		return "", empty, true, fmt.Errorf("MAP 输出不是受支持的发布协议")
-	}
-	rawData, ok := m["data"].(map[string]any)
-	if !ok {
-		return "", empty, true, fmt.Errorf("MAP data 非法")
-	}
-	data := mapv1.PublicationData{}
-	for k, v := range rawData {
-		s, isStr := v.(string)
-		if !isStr {
-			return "", empty, true, fmt.Errorf("MAP data 字段必须是字符串")
-		}
-		switch k {
-		case "type":
-			data.Type = s
-		case "format":
-			data.Format = s
-		case "content":
-			data.Content = s
-		case "father":
-			data.Father = s
-		default:
-			return "", empty, true, fmt.Errorf("MAP data 含不支持字段")
-		}
-	}
-	if err := data.Validate(); err != nil {
-		return "", empty, true, err
-	}
-	return rawID, data, true, nil
-}
-
-// parsePaymentRequest 统一解析：MAP 协议分支按当前钱包作者具体化为占位脚本输出。
-func parsePaymentRequest(params map[string]any, authorHex string) (string, []connect.PaymentOutput, *mapv1.PublicationData, error) {
-	id, data, present, err := parseMapPublicationRequest(params)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	if present {
-		scriptBytes, err := mapv1.BuildScript(data, authorHex, mapv1.PlaceholderSignature)
-		if err != nil {
-			return "", nil, nil, err
-		}
-		return id, []connect.PaymentOutput{{Amount: 0, Script: hex.EncodeToString(scriptBytes)}}, &data, nil
-	}
-	id2, outputs, err := parsePaymentPayParams(params)
-	return id2, outputs, nil, err
-}
-
+// validatePaymentRequestParams 结构校验类型化付款参数（审批入队阶段）。
+// 身份绑定与验签在执行前构造阶段完成（parseTypedPayment），结论一致。
 func validatePaymentRequestParams(params map[string]any) error {
-	_, _, present, err := parseMapPublicationRequest(params)
-	if err != nil {
-		return err
-	}
-	if present {
-		return nil
-	}
-	_, _, err = parsePaymentPayParams(params)
-	return err
+	return validateTypedPaymentParams(params)
 }
 
-// parsePaymentPayParams 只做必要结构检查：outputs 非空、金额非负安全整数、script 偶数长度 hex。
-// 允许零金额与无法识别的脚本；不做白名单、dust 或脚本执行验收。空脚本允许（零长度锁定脚本）。
-func parsePaymentPayParams(params map[string]any) (string, []connect.PaymentOutput, error) {
-	rawID, ok := params["clientRequestId"]
-	if !ok {
-		return "", nil, fmt.Errorf("clientRequestId 必填")
+// 摘要只覆盖规范化的请求字段，不依赖当前报价有效期或发布者配置。
+func typedRequestDigest(identity, id string, outputs []typedOutput) (string, error) {
+	raw, err := json.Marshal([]any{"keymaster.connect-payment-request.v1", identity, id, outputs})
+	if err != nil {
+		return "", err
 	}
-	clientRequestID, ok := rawID.(string)
-	if !ok || strings.TrimSpace(clientRequestID) == "" {
-		return "", nil, fmt.Errorf("clientRequestId 非法")
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func existingPaymentResult(existing connect.PaymentRecord, digest string) (map[string]any, *kmapi.ErrorDetail) {
+	if existing.RequestDigest != digest {
+		return nil, errDetail(kmapi.ErrStateConflict, "clientRequestId 已使用且内容不同")
 	}
-	if len(clientRequestID) > 128 {
-		return "", nil, fmt.Errorf("clientRequestId 非法")
+	return paymentResultFromRecord(existing), nil
+}
+
+// trustedPublisherPublicKey 按可信 origin 在钱包认可的域名服务配置内解析发布者公钥。
+// origin 只用于选择配置条目，可信度来自配置内携带的公钥本身；绝不取 App 请求携带值。
+// 第三方同 origin 多个不同公钥视为不可信返回空。
+func trustedPublisherPublicKey(network, origin string, servers []appconfig.DomainServer) string {
+	// 同源自定义配置不能覆盖或抵消官方信任。开发地址覆盖不继承官方公钥。
+	official := servicecatalog.Builtin(network).Domain
+	if builtinOrigin, err := servicecatalog.BaseURL(network, "domain"); err == nil && builtinOrigin == official.BaseURL && origin == builtinOrigin {
+		return official.PublisherPublicKeyHex
 	}
-	for _, c := range clientRequestID {
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == ':' || c == '-') {
-			return "", nil, fmt.Errorf("clientRequestId 非法")
+	found := ""
+	for _, server := range servers {
+		if server.PublisherPublicKeyHex == "" || !appconfig.ValidCompressedPublicKeyHex(server.PublisherPublicKeyHex) {
+			continue
 		}
+		if server.Network != "" && server.Network != network {
+			continue
+		}
+		serverOrigin, err := appconfig.DomainServiceOrigin(server.BaseURL)
+		if err != nil || serverOrigin != origin {
+			continue
+		}
+		key := strings.ToLower(server.PublisherPublicKeyHex)
+		if found != "" && found != key {
+			return ""
+		}
+		found = key
 	}
-	rawOutputs, ok := params["outputs"]
-	if !ok {
-		return "", nil, fmt.Errorf("outputs 必填")
-	}
-	arr, ok := rawOutputs.([]any)
-	if !ok || len(arr) == 0 {
-		return "", nil, fmt.Errorf("outputs 必须是非空数组")
-	}
-	outputs := make([]connect.PaymentOutput, 0, len(arr))
-	for i, item := range arr {
-		m, ok := item.(map[string]any)
-		if !ok {
-			return "", nil, fmt.Errorf("outputs[%d] 非法", i)
-		}
-		if len(m) != 2 {
-			// 只允许 amount/script；多余字段拒绝。
-			if _, hasAmount := m["amount"]; !hasAmount {
-				return "", nil, fmt.Errorf("outputs[%d].amount 必填", i)
-			}
-			if _, hasScript := m["script"]; !hasScript {
-				return "", nil, fmt.Errorf("outputs[%d].script 必填", i)
-			}
-			for k := range m {
-				if k != "amount" && k != "script" {
-					return "", nil, fmt.Errorf("outputs[%d] 含不支持字段", i)
-				}
-			}
-		}
-		amountRaw, ok := m["amount"]
-		if !ok {
-			return "", nil, fmt.Errorf("outputs[%d].amount 必填", i)
-		}
-		var amount uint64
-		switch v := amountRaw.(type) {
-		case float64:
-			if v != float64(int64(v)) || v < 0 || v > 9007199254740991 {
-				return "", nil, fmt.Errorf("outputs[%d].amount 必须是非负安全整数", i)
-			}
-			amount = uint64(v)
-		case int:
-			if v < 0 {
-				return "", nil, fmt.Errorf("outputs[%d].amount 必须是非负安全整数", i)
-			}
-			amount = uint64(v)
-		case int64:
-			if v < 0 || v > 9007199254740991 {
-				return "", nil, fmt.Errorf("outputs[%d].amount 必须是非负安全整数", i)
-			}
-			amount = uint64(v)
-		default:
-			return "", nil, fmt.Errorf("outputs[%d].amount 必须是非负安全整数", i)
-		}
-		scriptRaw, ok := m["script"]
-		if !ok {
-			return "", nil, fmt.Errorf("outputs[%d].script 必填", i)
-		}
-		scriptHex, ok := scriptRaw.(string)
-		if !ok {
-			return "", nil, fmt.Errorf("outputs[%d].script 必须是 hex", i)
-		}
-		if len(scriptHex)%2 != 0 {
-			return "", nil, fmt.Errorf("outputs[%d].script 必须是偶数长度 hex", i)
-		}
-		if len(scriptHex) > 0 {
-			for _, c := range scriptHex {
-				if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
-					return "", nil, fmt.Errorf("outputs[%d].script 必须是 hex", i)
-				}
-			}
-		}
-		lowered := strings.ToLower(scriptHex)
-		outputs = append(outputs, connect.PaymentOutput{Amount: amount, Script: lowered})
-	}
-	return clientRequestID, outputs, nil
+	return found
 }
 
 func paymentAssetID(network string) string {
@@ -438,15 +280,49 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	if locked {
 		return nil, nil, errDetail(kmapi.ErrLocked, "后台已锁定，请先解锁")
 	}
-	clientRequestID, outputs, mapData, err := parsePaymentRequest(params, auth.WalletPublicKey)
-	if err != nil {
-		return nil, nil, errDetail(kmapi.ErrBadRequest, err.Error())
-	}
 	info, settings, err := d.store.Snapshot()
 	if err != nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
 	network := info.BsvNetwork
+	clientRequestID, typed, err := parseTypedOutputs(params)
+	if err != nil {
+		return nil, nil, errDetail(kmapi.ErrBadRequest, err.Error())
+	}
+	identityKey := connect.PaymentIdentityKey(network, auth.AppPublicKeyHex, auth.WalletPublicKey)
+	key := connect.PaymentRequestKey(identityKey, clientRequestID)
+	digest, err := typedRequestDigest(identityKey, clientRequestID, typed)
+	if err != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
+	}
+	// 原单只读返回。并发首次请求仍由下方原子 Claim 仲裁。
+	if existing, found := d.connectMgr.Payments().Get(key); found {
+		result, failure := existingPaymentResult(existing, digest)
+		return result, nil, failure
+	}
+	isQuote := len(typed) == 2 && typed[1].Protocol == protocolQuote
+	trustedPublisherHex := ""
+	wocClient := d.chainClient(network, settings.WOCAPIKey)
+	var quoteHeight int64
+	quoteHeightKnown := false
+	if isQuote {
+		trustedPublisherHex = trustedPublisherPublicKey(network, origin, settings.DomainServers)
+		// 报价有效期以钱包可信链高度判定；不可用时停止本次提交。
+		height, herr := wocClient.FreshChainHeight(ctx)
+		if herr != nil {
+			return nil, nil, errDetail(kmapi.ErrInternal, "链高度不可用，停止提交")
+		}
+		quoteHeight, quoteHeightKnown = int64(height), true
+	}
+	parsed, err := buildTypedPayment(clientRequestID, typed, typedPaymentContext{
+		Network: network, WalletPublicKeyHex: auth.WalletPublicKey, Origin: origin,
+		TrustedPublisherPublicKeyHex: trustedPublisherHex,
+		CurrentHeight:                quoteHeight, HeightKnown: quoteHeightKnown,
+	})
+	if err != nil {
+		return nil, nil, errDetail(kmapi.ErrBadRequest, err.Error())
+	}
+	outputs := parsed.Outputs
 	// 占位前复制解锁私钥：为空则直接拒绝，不创建占位，避免留下无冻结的游离 pending。
 	d.mu.Lock()
 	priv := append([]byte(nil), d.privateKey...)
@@ -459,18 +335,9 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 			priv[i] = 0
 		}
 	}()
-	identityKey := connect.PaymentIdentityKey(network, auth.AppPublicKeyHex, auth.WalletPublicKey)
-	key := connect.PaymentRequestKey(identityKey, clientRequestID)
-	assetID := paymentAssetID(network)
-	var mapPlan *connect.MapPublicationPlan
-	outputKind := "script"
-	protocolVersion := 0
-	if mapData != nil {
-		outputKind = "map-publication"
-		protocolVersion = 1
-		mapPlan = &connect.MapPublicationPlan{Type: mapData.Type, Format: mapData.Format, Content: mapData.Content, Father: mapData.Father, AuthorPublicKeyHex: strings.ToLower(auth.WalletPublicKey)}
-	}
-	digest := connect.PaymentRequestDigest(identityKey, clientRequestID, outputs, assetID, mapPlan)
+	mapPlan := parsed.MapPlan
+	outputKind := parsed.Kind
+	protocolVersion := parsed.ProtocolVersion
 	// 原子占住请求 ID：并发相同 ID 只有一者能进入选币/冻结，后到者直接返回已有记录，
 	// 不重复创建计划，不覆盖先占者的付款计划。
 	activityOperationID, _ := params["activityOperationId"].(string)
@@ -479,7 +346,8 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 		Origin: origin, AppPublicKeyHex: auth.AppPublicKeyHex, OwnerPublicKeyHex: auth.WalletPublicKey, Network: network,
 		AuthorizationID: auth.AuthorizationID,
 		Generation:      d.connectMgr.Generation(),
-		RequestDigest:   digest, OutputKind: outputKind, ProtocolVersion: protocolVersion, MapPublication: mapPlan, Outputs: outputs,
+		RequestDigest:   digest, OutputKind: outputKind, ProtocolVersion: protocolVersion, MapPublication: mapPlan,
+		DomainRegistrationQuote: parsed.QuotePlan, DomainOrder: parsed.OrderPlan, Outputs: outputs,
 		Status: connect.PaymentPending, ActivityOperationID: activityOperationID,
 	}
 	created, existing, claimErr := d.connectMgr.Payments().Claim(claimedPlaceholder, 64)
@@ -491,16 +359,13 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	}
 	if !created {
 		// 已存在：同 ID 换内容报冲突，否则返回原记录（不重复冻结，不新建审批）。
-		if existing.RequestDigest != digest {
-			return nil, nil, errDetail(kmapi.ErrStateConflict, "clientRequestId 已使用且内容不同")
-		}
-		return paymentResultFromRecord(existing), nil, nil
+		result, failure := existingPaymentResult(existing, digest)
+		return result, nil, failure
 	}
 	// 本次占位成功，后续冻结/审批/提交都绑定同一 Key 与 RequestDigest。
 	paymentID := claimedPlaceholder.PaymentID
 	// 冻结：使用钱包选币能力构造完整 outputs + 找零，费用按全部脚本实际长度计算，余额需覆盖总额+矿工费。
 	// priv 已在占位前复制并校验非空，此处直接使用占位时快照的授权与网络，不重新读取可变状态。
-	wocClient := d.chainClient(network, settings.WOCAPIKey)
 	w, releaseWallet, err := wallet.Shared(wocClient, wallet.Options{
 		Network: network, PrivateKey: priv,
 		FeeRateSatoshisPerKb: settings.FeeRateSatoshisPerKb,
@@ -519,7 +384,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
 	// 构造业务输出：顺序即链上顺序，找零由钱包生成。
-	// parse 已校验偶数 hex，此处解码理论上不失败；若失败则更新占位为明确未提交，不留游离 pending。
+	// 类型化构造已生成具体脚本，此处解码理论上不失败；若失败则更新占位为明确未提交，不留游离 pending。
 	// 存储失败时返回内部错误，不按成功处理。
 	walletOutputs := make([]wallet.Output, 0, len(outputs))
 	for _, o := range outputs {
@@ -653,7 +518,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	staged := d.connectMgr.Queue().CreateStagedFull(
 		auth.AuthorizationID, requestID,
 		"payment.pay",
-		map[string]any{"clientRequestId": clientRequestID, "paymentKey": key, "requestDigest": digest, "outputs": outputsToMaps(outputs), "feeSatoshis": prepared.Fee, "changeSatoshis": prepared.Change, "templateDigest": frozenRec.TemplateDigest, "mapPublication": mapPlan},
+		map[string]any{"clientRequestId": clientRequestID, "paymentKey": key, "requestDigest": digest, "outputs": outputsToMaps(outputs), "feeSatoshis": prepared.Fee, "changeSatoshis": prepared.Change, "templateDigest": frozenRec.TemplateDigest, "mapPublication": mapPlan, "outputKind": outputKind, "interpretation": parsed.Interpretation, "domainRegistrationQuote": parsed.QuotePlan, "domainOrder": parsed.OrderPlan},
 		origin, nil, auth.AppPublicKeyHex, auth.DeploymentID,
 	)
 	// 回写 ApprovalID，使重启收敛可区分“审批从未创建”与“审批可能已执行”。
@@ -747,13 +612,79 @@ func newPaymentID() string {
 	return "pay_" + hex.EncodeToString(b)
 }
 
+// recheckQuoteAtExecution 提交前复核报价信任事实：链高度有效性与可信发布者配置。
+func (d *Daemon) recheckQuoteAtExecution(ctx context.Context, rec connect.PaymentRecord) error {
+	if rec.OutputKind != paymentKindQuote {
+		return nil
+	}
+	plan := rec.DomainRegistrationQuote
+	if plan == nil {
+		return fmt.Errorf("域名报价计划缺失")
+	}
+	_, settings, err := d.store.Snapshot()
+	if err != nil {
+		return err
+	}
+	height, err := d.chainClient(rec.Network, settings.WOCAPIKey).FreshChainHeight(ctx)
+	if err != nil {
+		return fmt.Errorf("链高度不可用，停止提交: %w", err)
+	}
+	_, settings, err = d.store.Snapshot()
+	if err != nil {
+		return err
+	}
+	return recheckFrozenQuote(rec, typedPaymentContext{Network: rec.Network, WalletPublicKeyHex: rec.OwnerPublicKeyHex,
+		TrustedPublisherPublicKeyHex: trustedPublisherPublicKey(rec.Network, rec.Origin, settings.DomainServers), HeightKnown: true, CurrentHeight: int64(height)})
+}
+
+func recheckFrozenQuote(rec connect.PaymentRecord, ctx typedPaymentContext) error {
+	plan := rec.DomainRegistrationQuote
+	if plan == nil || len(rec.Outputs) != 2 || rec.Outputs[1].Amount != 0 {
+		return fmt.Errorf("域名报价冻结输出缺失")
+	}
+	_, err := verifyRegistrationPayment(*plan, typedOutput{Address: plan.PublisherAddress, Amount: rec.Outputs[0].Amount}, ctx)
+	if err != nil {
+		return err
+	}
+	if plan.PublisherPublicKeyHex != "" && plan.PublisherPublicKeyHex != ctx.TrustedPublisherPublicKeyHex {
+		return fmt.Errorf("发布者信任配置已变化，需重新提交")
+	}
+	return nil
+}
+
 // signPreparedPayment 按持久化计划签名：MAP 计划先附签并验签，再签交易输入。
 func (d *Daemon) signPreparedPayment(rec connect.PaymentRecord, held *heldPayment) (*wallet.SpendResult, error) {
 	if held == nil || held.prepared == nil || held.wallet == nil {
 		return nil, fmt.Errorf("付款计划不可用")
 	}
+	// 签名前的冻结一致性：由计划字段重建规范脚本并与持久化输出逐字核对，不一致不签名。
+	if rec.OutputKind == paymentKindQuote {
+		plan := rec.DomainRegistrationQuote
+		if plan == nil || len(rec.Outputs) != 2 {
+			return nil, fmt.Errorf("域名报价计划缺失")
+		}
+		if !strings.EqualFold(rec.Outputs[1].Script, quoteScriptHex(*plan)) {
+			return nil, fmt.Errorf("域名报价冻结输出与计划不一致")
+		}
+		recipientScript, err := p2pkhScriptHex(plan.PublisherAddress, rec.Network)
+		if err != nil || !strings.EqualFold(rec.Outputs[0].Script, recipientScript) {
+			return nil, fmt.Errorf("域名报价收款输出与计划不一致")
+		}
+	}
+	if rec.OutputKind == paymentKindOrder {
+		if rec.DomainOrder == nil || len(rec.Outputs) != 2 || !strings.EqualFold(rec.Outputs[1].Script, "006a10"+rec.DomainOrder.OrderID) {
+			return nil, fmt.Errorf("域名订单冻结输出与计划不一致")
+		}
+	}
 	if rec.OutputKind != "map-publication" {
-		return held.wallet.SignPrepared(held.prepared, nil)
+		spend, err := held.wallet.SignPrepared(held.prepared, nil)
+		if err != nil {
+			return nil, err
+		}
+		if err = verifyFinalPayment(spend, rec, nil); err != nil {
+			return spend, err
+		}
+		return spend, nil
 	}
 	plan := rec.MapPublication
 	if plan == nil || rec.ProtocolVersion != 1 {
@@ -817,29 +748,41 @@ func (d *Daemon) signPreparedPayment(rec connect.PaymentRecord, held *heldPaymen
 	if err != nil {
 		return nil, err
 	}
-	if err := verifyFinalMapPayment(spend, signedTemplateTx, rec.Network); err != nil {
-		return nil, err
+	if err := verifyFinalPayment(spend, rec, &signedTemplateTx); err != nil {
+		return spend, err
 	}
 	return spend, nil
 }
 
-// 核对即将落盘和广播的原文。模板比较忽略输入解锁脚本，保留完整的附签输出和找零。
+// 直播发布独立于 Connect 付款，使用其自身冻结的模板。
 func verifyFinalMapPayment(spend *wallet.SpendResult, expected mapv1.TemplateTx, network string) error {
+	return verifyFinalPayment(spend, connect.PaymentRecord{Network: network, FeeSats: spend.Fee, ChangeSats: spend.Change}, &expected)
+}
+
+// 对实际签名原文清空解锁脚本，与审批时的完整模板核对。MAP 只允许回填已核验的作者签名。
+func verifyFinalPayment(spend *wallet.SpendResult, rec connect.PaymentRecord, signedMap *mapv1.TemplateTx) error {
 	tx, err := transaction.NewTransactionFromHex(spend.RawHex)
 	if err != nil {
 		return err
 	}
 	actual := mapv1.TemplateFromTransaction(tx, nil)
-	want, err := mapv1.BuildTemplate(expected)
-	if err != nil {
-		return err
-	}
 	got, err := mapv1.BuildTemplate(actual)
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(got, want) || !mapv1.Verify(actual, network) {
-		return errors.New("最终 MAP 交易与批准的计划不一致")
+	if signedMap != nil {
+		want, err := mapv1.BuildTemplate(*signedMap)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(got, want) || !mapv1.Verify(actual, rec.Network) {
+			return errors.New("最终 MAP 交易与批准的计划不一致")
+		}
+	} else {
+		digest := sha256.Sum256(got)
+		if !strings.EqualFold(hex.EncodeToString(digest[:]), rec.TemplateDigest) || !strings.EqualFold(hex.EncodeToString(got), rec.RawHex) {
+			return errors.New("最终付款与批准的计划不一致")
+		}
 	}
 	var balance uint64
 	for _, input := range spend.Inputs {
@@ -847,12 +790,12 @@ func verifyFinalMapPayment(spend *wallet.SpendResult, expected mapv1.TemplateTx,
 	}
 	for _, out := range actual.Outputs {
 		if out.Amount > balance {
-			return errors.New("MAP 输出超过输入")
+			return errors.New("付款输出超过输入")
 		}
 		balance -= out.Amount
 	}
-	if balance != spend.Fee {
-		return errors.New("最终 MAP 交易矿工费不一致")
+	if balance != spend.Fee || balance != rec.FeeSats || spend.Change != rec.ChangeSats {
+		return errors.New("最终交易矿工费或找零不一致")
 	}
 	return nil
 }
@@ -880,7 +823,7 @@ func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Appro
 	}
 	_ = auth
 	// 运行代际已在 validatePaymentAuth 中校验。
-	if rec.Status == connect.PaymentAccepted || rec.Status == connect.PaymentAlreadyKnown || rec.Status == connect.PaymentFailed || rec.Status == connect.PaymentNotSigned {
+	if rec.Status != connect.PaymentPending {
 		return paymentResultFromRecord(rec), nil, nil
 	}
 	// 审批必须绑定创建时的冻结计划；缺绑定字段的旧审批直接拒绝，需重新确认。
@@ -907,6 +850,10 @@ func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Appro
 	if held.prepared.Transaction.Hex() != rec.RawHex {
 		return nil, nil, errDetail(kmapi.ErrStateConflict, "付款计划已变化，需重新确认")
 	}
+	if rerr := d.recheckQuoteAtExecution(ctx, rec); rerr != nil {
+		d.convergePaymentNotSigned(rec, "quote-invalid")
+		return nil, nil, errDetail(kmapi.ErrBadRequest, rerr.Error())
+	}
 	// 广播前提交点复核：授权在执行入口校验后被撤销则收敛为未提交并释放冻结，
 	// 绝不在撤销后广播。此处不再重新选币，签名仅在复核通过后发生。
 	if _, rerr := d.recheckAuthLive(rec.AuthorizationID); rerr != nil {
@@ -915,6 +862,22 @@ func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Appro
 	}
 	signedSpend, serr := d.signPreparedPayment(rec, held)
 	if serr != nil {
+		if signedSpend != nil {
+			// 已签名但最终核对失败，保留资金责任，禁止进入广播路径。
+			held.spend = signedSpend
+			held.prepared = nil
+			failed := rec
+			failed.Status = connect.PaymentUnknown
+			failed.Reason = "signed-plan-mismatch"
+			failed.RawHex = signedSpend.RawHex
+			failed.Txid = signedSpend.TxID
+			if ok, _, err := d.connectMgr.Payments().PutIfUnchanged(keyRaw, rec, failed); err != nil {
+				d.enqueuePaymentWrite(keyRaw, paymentRetryOp{op: "put", base: rec, next: failed})
+			} else if !ok {
+				return nil, nil, errDetail(kmapi.ErrStateConflict, "已签付款核对失败且记录已变化，未广播")
+			}
+			return nil, nil, errDetail(kmapi.ErrInternal, serr.Error())
+		}
 		d.convergePaymentNotSigned(rec, "sign-failed")
 		return nil, nil, errDetail(kmapi.ErrInternal, serr.Error())
 	}

@@ -73,6 +73,9 @@ function ApprovalCard({ approval, wallet, onDecide, disabled }) {
 
 function PaymentPreview({ params }) {
   const publication = params?.mapPublication;
+  const quote = params?.domainRegistrationQuote;
+  const order = params?.domainOrder;
+  const interpretation = params?.interpretation;
   const outputs = Array.isArray(params?.outputs) ? params.outputs : [];
   let total = 0n;
   try { for (const o of outputs) total += BigInt(o.amount || 0); } catch { /* ignore */ }
@@ -85,6 +88,18 @@ function PaymentPreview({ params }) {
         {publication.father && <p>回复目标 <code>{publication.father}</code></p>}
         <p>本次操作将使用你的身份签署发布内容，并将发布记录永久写入区块链。</p>
       </>}
+      {quote && <>
+        <strong>域名注册付款</strong>
+        <p>注册域名 <code>{quote.name}</code> · {quote.years} 年 · {quote.amount} sat · 截止高度 {quote.stopHeight}</p>
+        <p>买方 <code>{quote.buyerPublicKeyHex}</code></p>
+        {quote.publisherAddress ? <p>发布者收款 <code>{quote.publisherAddress}</code></p> : null}
+        {quote.verified ? <p>发布者签名已验证。</p> : null}
+      </>}
+      {order && <>
+        <strong>域名订单付款</strong>
+        <p>订单标识 <code>{order.orderId}</code></p>
+      </>}
+      {Array.isArray(interpretation?.unknownReasons) ? interpretation.unknownReasons.map((reason, i) => <p key={i}>警告：{reason}</p>) : null}
       <p>{t('业务输出总额')} {total.toString()} sat · {t('矿工费')} {String(params?.feeSatoshis || 0)} sat · {t('找零')} {String(params?.changeSatoshis || 0)} sat · {t('实际支出')} {(() => { try { return (total + BigInt(params?.feeSatoshis || 0)).toString(); } catch { return '—'; } })()} sat（含费）</p>
       <p>{t('批准绑定已保存计划，不重新选币；计划改变需重新确认。')}</p>
       {publication ? <details><summary>签名前的输出模板</summary><code>{outputs[0]?.script}</code></details> : <ol>

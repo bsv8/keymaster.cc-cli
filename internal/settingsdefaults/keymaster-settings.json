@@ -92,7 +92,8 @@
     "connect": {
       "applicationOpenMode": "iframe",
       "singleLimitSats": "1055000",
-      "cumulativeLimitSats": "10553000"
+      "cumulativeLimitSats": "10553000",
+      "autoApproveDataPublication": false
     },
     "ai": {
       "enabled": false,
@@ -197,7 +198,8 @@
     "connect": {
       "applicationOpenMode": "iframe",
       "singleLimitSats": "1000",
-      "cumulativeLimitSats": "100000"
+      "cumulativeLimitSats": "100000",
+      "autoApproveDataPublication": false
     },
     "ai": {
       "enabled": false,

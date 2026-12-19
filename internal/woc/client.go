@@ -122,6 +122,17 @@ func (c *Client) ChainHeight(ctx context.Context) (uint32, error) {
 	if time.Since(c.tipAt) < time.Minute {
 		return c.tip, nil
 	}
+	return c.refreshHeightLocked(ctx)
+}
+
+// FreshChainHeight obtains a new node observation even inside the display cache window.
+func (c *Client) FreshChainHeight(ctx context.Context) (uint32, error) {
+	c.tipMu.Lock()
+	defer c.tipMu.Unlock()
+	return c.refreshHeightLocked(ctx)
+}
+
+func (c *Client) refreshHeightLocked(ctx context.Context) (uint32, error) {
 	height, err := c.fetchChainHeight(ctx)
 	if err != nil {
 		return 0, err

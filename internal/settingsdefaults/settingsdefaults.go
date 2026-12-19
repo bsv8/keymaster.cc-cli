@@ -92,7 +92,10 @@ type networkDefaults struct {
 	Woc        woc        `json:"woc"`
 	Msfile     msfile     `json:"msfile"`
 	Connect    struct {
-		ApplicationOpenMode string `json:"applicationOpenMode"`
+		ApplicationOpenMode        string `json:"applicationOpenMode"`
+		SingleLimitSats            string `json:"singleLimitSats"`
+		CumulativeLimitSats        string `json:"cumulativeLimitSats"`
+		AutoApproveDataPublication bool   `json:"autoApproveDataPublication"`
 	} `json:"connect"`
 	Cli struct {
 		MaxBlocksPerBatch           uint64 `json:"maxBlocksPerBatch"`
@@ -145,6 +148,12 @@ func byNetwork(network string) networkDefaults {
 
 func ApplicationOpenMode(network string) string {
 	return byNetwork(network).Connect.ApplicationOpenMode
+}
+
+// ConnectBudget 返回自动支付全局额度缺省与数据发布缺省（CLI 当前逐笔人工审批，仅同步目录）。
+func ConnectBudget(network string) (singleLimitSats, cumulativeLimitSats string, autoApproveDataPublication bool) {
+	c := byNetwork(network).Connect
+	return c.SingleLimitSats, c.CumulativeLimitSats, c.AutoApproveDataPublication
 }
 
 func BatchSizes(network string) (uint64, uint64) {

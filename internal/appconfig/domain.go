@@ -1,6 +1,7 @@
 package appconfig
 
 import (
+	"encoding/hex"
 	"fmt"
 	"net"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/bsv8/keymaster.cc-cli/connectorigin"
+	secp256k1 "github.com/decred/dcrd/dcrec/secp256k1/v4"
 )
 
 const BuiltinDomainID = "bsv8"
@@ -19,6 +21,8 @@ type DomainServer struct {
 	Name     string   `json:"name"`
 	Network  string   `json:"network"`
 	Suffixes []string `json:"suffixes"`
+	// PublisherPublicKeyHex 为钱包配置内的可信发布者公钥（可选），仅用于域名注册报价验签。
+	PublisherPublicKeyHex string `json:"publisherPublicKeyHex,omitempty"`
 }
 
 var suffixPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -53,6 +57,21 @@ var domainServiceIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 func ValidDomainServiceID(id string) bool {
 	return domainServiceIDPattern.MatchString(id)
+}
+
+var compressedPublicKeyPattern = regexp.MustCompile(`^0[23][0-9a-f]{64}$`)
+
+// ValidCompressedPublicKeyHex 校验压缩公钥 hex 格式与曲线点有效性。
+func ValidCompressedPublicKeyHex(value string) bool {
+	if !compressedPublicKeyPattern.MatchString(value) {
+		return false
+	}
+	raw, err := hex.DecodeString(value)
+	if err != nil {
+		return false
+	}
+	_, err = secp256k1.ParsePubKey(raw)
+	return err == nil
 }
 
 // DomainServiceOrigin normalizes an HTTPS origin or a loopback HTTP origin.
@@ -93,6 +112,9 @@ func validateDomainServers(servers []DomainServer) error {
 			return fmt.Errorf("域名服务 %s 的地址无效: %w", server.ID, err)
 		}
 		server.BaseURL = origin
+		if server.PublisherPublicKeyHex != "" && !ValidCompressedPublicKeyHex(server.PublisherPublicKeyHex) {
+			return fmt.Errorf("域名服务发布者公钥无效: %s", server.ID)
+		}
 		server.Suffixes, err = NormalizeDomainSuffixes(server.Suffixes)
 		if err != nil {
 			return fmt.Errorf("域名服务 %s: %w", server.ID, err)

@@ -4,11 +4,12 @@ go 1.26.0
 
 require (
 	fyne.io/systray v1.12.2
+	github.com/adraffy/go-ens-normalize v0.1.1
 	github.com/bsv-blockchain/go-sdk v1.7.2
 	github.com/bsv8/BitFSProtocol v0.8.0
 	github.com/bsv8/ChannelProtocol v0.6.0
 	github.com/bsv8/KeyHold/go/v2 v2.1.0
-	github.com/bsv8/KeymasterAPIProtocol v0.1.11
+	github.com/bsv8/KeymasterAPIProtocol v0.1.12
 	github.com/bsv8/KeymasterMarketProtocol v0.1.1
 	github.com/bsv8/MasterSeed v1.1.0
 	github.com/bsv8/SatSubscriptionProtocol v0.4.1
@@ -44,7 +45,7 @@ require (
 	filippo.io/keygen v1.0.0 // indirect
 	github.com/benbjohnson/clock v1.3.5 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
-	github.com/bsv8/KeymasterConnect/go v0.8.0
+	github.com/bsv8/KeymasterConnect/go v0.9.0
 	github.com/bsv8/MultisigPool/v4 v4.0.0 // indirect
 	github.com/bsv8/WebLoom/go v0.6.2
 	github.com/bsv8/keymaster.cc-bitfs v0.4.0

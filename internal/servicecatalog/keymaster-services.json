@@ -21,7 +21,8 @@
       }
     ],
     "domain": {
-      "baseUrl": "https://name.bsv8.com"
+      "baseUrl": "https://name.bsv8.com",
+      "publisherPublicKeyHex": "033e9399a35671e0bbf138bd2e7513a36d2b9921b2832364a82ad10871a48f6427"
     }
   },
   "test": {
@@ -46,7 +47,8 @@
       }
     ],
     "domain": {
-      "baseUrl": "https://name-test.bsv8.com"
+      "baseUrl": "https://name-test.bsv8.com",
+      "publisherPublicKeyHex": "033e9399a35671e0bbf138bd2e7513a36d2b9921b2832364a82ad10871a48f6427"
     }
   }
 }

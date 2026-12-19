@@ -18,8 +18,8 @@ importers:
         specifier: 0.1.11
         version: 0.1.11
       keymaster-connect:
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -38,6 +38,9 @@ importers:
         version: 5.4.21
 
 packages:
+
+  '@adraffy/ens-normalize@1.11.1':
+    resolution: {integrity: sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ==}
 
   '@babel/code-frame@7.29.20':
     resolution: {integrity: sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA==}
@@ -523,8 +526,8 @@ packages:
   keymaster-api-protocol@0.1.11:
     resolution: {integrity: sha512-kQs7/tSbC2xgcePgBKQyuUP+D056zakCMOBT6AxYlj5T77cYLagdmLtMa1/tVcE1t0lDiUMjeMwCWd2kK+PCdQ==}
 
-  keymaster-connect@0.8.0:
-    resolution: {integrity: sha512-ekTCIneqnfP9CmcoGzuot2MKd6u4Xz4jTHEajp5CIcQtBxRBR5/pqe+Z0wVZbT/w1LkirN+sVOdiRi7nbyyjnQ==}
+  keymaster-connect@0.9.0:
+    resolution: {integrity: sha512-MzvySLah/HBLLVg0UIMjqalxhMs+YewurJ2hbsG0WZQeDO6g1NVIg0FCJrv/uh7BCw44WckweOWDeGyGa8rtgA==}
     engines: {node: '>=20.19'}
 
   loose-envify@1.4.0:
@@ -632,6 +635,8 @@ packages:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
 
 snapshots:
+
+  '@adraffy/ens-normalize@1.11.1': {}
 
   '@babel/code-frame@7.29.20':
     dependencies:
@@ -1023,8 +1028,9 @@ snapshots:
 
   keymaster-api-protocol@0.1.11: {}
 
-  keymaster-connect@0.8.0:
+  keymaster-connect@0.9.0:
     dependencies:
+      '@adraffy/ens-normalize': 1.11.1
       '@noble/curves': 2.5.0
       '@noble/hashes': 2.5.0
       cborg: 5.1.6

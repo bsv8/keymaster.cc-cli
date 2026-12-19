@@ -20,6 +20,11 @@ type Origin struct {
 	BaseURL string `json:"baseUrl"`
 }
 
+type DomainOrigin struct {
+	BaseURL               string `json:"baseUrl"`
+	PublisherPublicKeyHex string `json:"publisherPublicKeyHex"`
+}
+
 type Supplier struct {
 	Name         string   `json:"name"`
 	PublicKeyHex string   `json:"publicKeyHex"`
@@ -29,7 +34,7 @@ type Supplier struct {
 type Services struct {
 	Collector           Origin                 `json:"collector"`
 	Market              Origin                 `json:"market"`
-	Domain              Origin                 `json:"domain"`
+	Domain              DomainOrigin           `json:"domain"`
 	SatSupplier         Supplier               `json:"satSupplier"`
 	ArbitrationServices []arbitration.Endpoint `json:"arbitrationServices"`
 }
@@ -99,7 +104,7 @@ func BaseURL(network, service string) (string, error) {
 	defaults := Builtin(network)
 	origin := defaults.Market
 	if service == "domain" {
-		origin = defaults.Domain
+		origin.BaseURL = defaults.Domain.BaseURL
 	}
 	if raw != nil {
 		var fields map[string]json.RawMessage

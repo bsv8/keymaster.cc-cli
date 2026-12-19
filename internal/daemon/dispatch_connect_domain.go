@@ -128,8 +128,13 @@ func discoverDomainServers(ctx context.Context, requested []kmapi.DomainServer, 
 	servers := make([]appconfig.DomainServer, 0, len(requested))
 	for _, input := range requested {
 		origin, err := appconfig.DomainServiceOrigin(input.BaseURL)
+		publisherHex := ""
+		if input.PublisherPublicKeyHex != nil {
+			publisherHex = strings.TrimSpace(*input.PublisherPublicKeyHex)
+		}
 		if err != nil || !appconfig.ValidDomainServiceID(input.ID) || strings.EqualFold(input.ID, appconfig.BuiltinDomainID) ||
-			strings.TrimSpace(input.Name) == "" || (input.Network != "test" && input.Network != "main") {
+			strings.TrimSpace(input.Name) == "" || (input.Network != "test" && input.Network != "main") ||
+			(publisherHex != "" && !appconfig.ValidCompressedPublicKeyHex(publisherHex)) {
 			return nil, errDetail(kmapi.ErrBadRequest, "第三方域名服务配置无效")
 		}
 		var suffixes []string
@@ -146,7 +151,7 @@ func discoverDomainServers(ctx context.Context, requested []kmapi.DomainServer, 
 				return nil, perr
 			}
 		}
-		servers = append(servers, appconfig.DomainServer{ID: input.ID, Name: input.Name, Network: input.Network, BaseURL: origin, Suffixes: suffixes})
+		servers = append(servers, appconfig.DomainServer{ID: input.ID, Name: input.Name, Network: input.Network, BaseURL: origin, Suffixes: suffixes, PublisherPublicKeyHex: publisherHex})
 	}
 	return servers, nil
 }

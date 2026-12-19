@@ -41,38 +41,58 @@ type MapPublicationPlan struct {
 	AuthorPublicKeyHex string `json:"authorPublicKeyHex"`
 }
 
+// DomainRegistrationQuotePlan 为域名注册报价的钱包计划（业务字段 + 已配置可信公钥验签结论）。
+type DomainRegistrationQuotePlan struct {
+	Name                  string `json:"name"`
+	Amount                uint64 `json:"amount"`
+	StopHeight            uint64 `json:"stopHeight"`
+	Years                 int    `json:"years"`
+	BuyerPublicKeyHex     string `json:"buyerPublicKeyHex"`
+	Signature             string `json:"signature"`
+	Verified              bool   `json:"verified"`
+	PublisherPublicKeyHex string `json:"publisherPublicKeyHex,omitempty"`
+	PublisherAddress      string `json:"publisherAddress"`
+}
+
+// DomainOrderPlan 为域名订单付款标记计划（仅订单标识，不解释具体业务）。
+type DomainOrderPlan struct {
+	OrderID string `json:"orderId"`
+}
+
 // PaymentRecord 为持久幂等记录；RawHex 在批准后为已签名交易原文（先落盘再广播）。
 // AuthorizationID/Generation 为创建时的原授权快照，
 // 广播前必须复核原授权及运行代际，不能借新授权继续旧申请。
 type PaymentRecord struct {
-	AppPublicKeyHex   string          `json:"appPublicKeyHex"`
-	Key               string          `json:"key"`
-	PaymentID         string          `json:"paymentId"`
-	ClientRequestID   string          `json:"clientRequestId"`
-	Origin            string          `json:"origin"`
-	OwnerPublicKeyHex string          `json:"ownerPublicKeyHex"`
-	Network           string          `json:"network"`
-	AuthorizationID   string          `json:"authorizationId,omitempty"`
-	Generation        string          `json:"generation,omitempty"`
-	ApprovalID        string          `json:"approvalId,omitempty"`
+	AppPublicKeyHex   string `json:"appPublicKeyHex"`
+	Key               string `json:"key"`
+	PaymentID         string `json:"paymentId"`
+	ClientRequestID   string `json:"clientRequestId"`
+	Origin            string `json:"origin"`
+	OwnerPublicKeyHex string `json:"ownerPublicKeyHex"`
+	Network           string `json:"network"`
+	AuthorizationID   string `json:"authorizationId,omitempty"`
+	Generation        string `json:"generation,omitempty"`
+	ApprovalID        string `json:"approvalId,omitempty"`
 	// ActivityOperationID/ActivityTotalSats 为与原始付款活动操作的持久关联
 	// （内部审计，不进入公开回执）；状态变化经变更回调同步派生统计。
-	ActivityOperationID string `json:"activityOperationId,omitempty"`
-	ActivityTotalSats   string `json:"activityTotalSats,omitempty"`
-	RequestDigest     string          `json:"requestDigest"`
-	OutputKind        string          `json:"outputKind,omitempty"`
-	ProtocolVersion   int             `json:"protocolVersion,omitempty"`
-	MapPublication    *MapPublicationPlan `json:"mapPublication,omitempty"`
-	TemplateDigest    string          `json:"templateDigest,omitempty"`
-	Outputs           []PaymentOutput `json:"outputs"`
-	Status            PaymentStatus   `json:"status"`
-	Txid              string          `json:"txid,omitempty"`
-	FeeSats           uint64          `json:"feeSatoshis,omitempty"`
-	ChangeSats        uint64          `json:"changeSatoshis,omitempty"`
-	Reason            string          `json:"reason,omitempty"`
-	RawHex            string          `json:"rawHex,omitempty"`
-	CreatedAt         int64           `json:"createdAt"`
-	UpdatedAt         int64           `json:"updatedAt"`
+	ActivityOperationID     string                       `json:"activityOperationId,omitempty"`
+	ActivityTotalSats       string                       `json:"activityTotalSats,omitempty"`
+	RequestDigest           string                       `json:"requestDigest"`
+	OutputKind              string                       `json:"outputKind,omitempty"`
+	ProtocolVersion         int                          `json:"protocolVersion,omitempty"`
+	MapPublication          *MapPublicationPlan          `json:"mapPublication,omitempty"`
+	DomainRegistrationQuote *DomainRegistrationQuotePlan `json:"domainRegistrationQuote,omitempty"`
+	DomainOrder             *DomainOrderPlan             `json:"domainOrder,omitempty"`
+	TemplateDigest          string                       `json:"templateDigest,omitempty"`
+	Outputs                 []PaymentOutput              `json:"outputs"`
+	Status                  PaymentStatus                `json:"status"`
+	Txid                    string                       `json:"txid,omitempty"`
+	FeeSats                 uint64                       `json:"feeSatoshis,omitempty"`
+	ChangeSats              uint64                       `json:"changeSatoshis,omitempty"`
+	Reason                  string                       `json:"reason,omitempty"`
+	RawHex                  string                       `json:"rawHex,omitempty"`
+	CreatedAt               int64                        `json:"createdAt"`
+	UpdatedAt               int64                        `json:"updatedAt"`
 }
 
 // PaymentStore 持久保存付款记录（钱包根/connect/payments.json）。
@@ -390,34 +410,4 @@ func PaymentRequestKey(identityKey, clientRequestID string) string {
 	raw, _ := json.Marshal([]any{identityKey, clientRequestID})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
-}
-
-// PaymentRequestDigest 按规范化 outputs 计算：顺序、金额、脚本；同 ID 换内容仍冲突。
-func PaymentRequestDigest(identityKey, clientRequestID string, outputs []PaymentOutput, assetID string, plan *MapPublicationPlan) string {
-	kind := "script"
-	var norm []any
-	if plan != nil {
-		kind = "map-publication"
-		norm = []any{[]any{"map", 1, plan.Type, plan.Format, plan.Content, plan.Father}}
-	} else {
-		norm = make([]any, 0, len(outputs))
-		for _, o := range outputs {
-			norm = append(norm, []any{o.Amount, lowerHex(o.Script)})
-		}
-	}
-	raw, _ := json.Marshal([]any{"keymaster.connect-payment-request.v1", kind, identityKey, clientRequestID, norm, assetID})
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
-}
-
-func lowerHex(s string) string {
-	out := make([]byte, len(s))
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 'A' && c <= 'F' {
-			c += 'a' - 'A'
-		}
-		out[i] = c
-	}
-	return string(out)
 }
