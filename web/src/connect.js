@@ -190,6 +190,17 @@ export function registerLaunchedApp({ origin, getSource, kind = 'window', child 
   return handle;
 }
 
+// 只允许聚焦本页 Receiver 实际持有目标授权的外部窗口。
+export function focusConnectedOpener(connections) {
+  const ids = authzByReceiver.get(receiver);
+  if (!ids || !connections.some(({ origin, authId }) => authId && ids.get(origin) === authId)) return;
+  try {
+    if (popupOpenerAtInit && window.opener === popupOpenerAtInit && !popupOpenerAtInit.closed) popupOpenerAtInit.focus();
+  } catch (error) {
+    if (import.meta.env.DEV) console.debug('[connect] opener focus failed', { name: error?.name });
+  }
+}
+
 export function launchedAppState(handle) {
   const app = launchedApps.get(handle);
   if (!app) return { valid: false };

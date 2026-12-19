@@ -4,6 +4,7 @@ let lang = 'zh';
 
 const D = {
 en: {
+'该应用已在钱包外打开，不能在钱包内重复打开。请先关闭外部页面，或继续在外部页面使用。': 'This app is already open outside the wallet and cannot be opened again inside. Close the external page first, or continue using it there.',
 '仲裁服务': 'Arbitration services',
 '尚未配置仲裁服务。': 'No arbitration services configured.',
 '测试仲裁服务': 'Test arbitration service',
@@ -280,6 +281,7 @@ en: {
 '重试': 'Retry',
 },
 ja: {
+'该应用已在钱包外打开，不能在钱包内重复打开。请先关闭外部页面，或继续在外部页面使用。': 'このアプリはウォレットの外で開いているため、ウォレット内で重複して開くことはできません。外部ページを閉じるか、そのまま外部ページでご利用ください。',
 '仲裁服务': '仲裁サービス',
 '尚未配置仲裁服务。': '仲裁サービスが設定されていません。',
 '测试仲裁服务': '仲裁サービスをテスト',

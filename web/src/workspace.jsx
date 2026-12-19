@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { getClient, getInstanceId } from './client.js';
 import { watchTopics } from './subscribe.js';
-import { issueLaunchToken, registerLaunchedApp, teardownLaunchedApp, launchedAppState } from './connect.js';
+import { focusConnectedOpener, issueLaunchToken, registerLaunchedApp, teardownLaunchedApp, launchedAppState } from './connect.js';
 
 export const ApplicationWorkspace = createContext(null);
 /** 所有入口使用同一个启动和视图生命周期。 */
@@ -10,6 +10,7 @@ export function useApplicationWorkspace() { return useContext(ApplicationWorkspa
 /** 内嵌视图由工作区持有；切换只隐藏，不移动或重建 iframe，避免重放一次性令牌。 */
 export function useWorkspace({ status, info, conn }) {
   const outletRef = useRef(null);
+  const connections = useRef([]);
   const registry = useRef(new Map());
   const [views, setViews] = useState([]);
   const [active, setActive] = useState(null);
@@ -64,6 +65,7 @@ export function useWorkspace({ status, info, conn }) {
   useEffect(() => {
     // 后台代际变化不能把旧启动接到新钱包；仅断网不销毁已有页面。
     generation.current++;
+    connections.current = [];
     for (const id of [...registry.current.keys()]) close(id);
   }, [instance, close]);
   useEffect(() => { if (!ready) { generation.current++; } }, [ready]);
@@ -82,8 +84,11 @@ export function useWorkspace({ status, info, conn }) {
   useEffect(() => watchTopics(['connect'], async () => {
     // 未初始化/锁定不查询应用中心：初始化前仅允许状态读取、创建/导入、订阅与只读诊断。
     if (conn !== 'connected' || !status?.initialized || (info?.locked ?? status?.locked)) return;
+    const current = generation.current;
     const result = await (await getClient()).call(undefined, 'connect.apps.list', {});
-    const ids = new Set((result.connections || []).map(item => item.authId));
+    if (current !== generation.current) return;
+    connections.current = result.connections || [];
+    const ids = new Set(connections.current.map(item => item.authId));
     for (const view of registry.current.values()) {
       const state = launchedAppState(view.handle);
       if (state.authorizationIds?.length && !state.authorizationIds.some(id => ids.has(id))) close(view.id);
@@ -93,16 +98,28 @@ export function useWorkspace({ status, info, conn }) {
   const requestLaunch = async target => {
     if (!ready || !mode || launching.current) return;
     const expected = target.expectedAppPublicKeyHex?.toLowerCase();
+    // 本次调用中被判定失效并关闭的钱包内视图授权：后台暂停信号可能尚未收敛，
+    // 不能把这些连接误判为外部打开。
+    const closedAuthIds = new Set();
     const findExisting = () => {
       for (const view of registry.current.values()) {
         const state = launchedAppState(view.handle);
         const matches = expected ? (state.applicationKey || view.expected)?.toLowerCase() === expected
           : target.url ? view.url === new URL(target.url).href : target.indexseedhashhex && view.seed === target.indexseedhashhex;
         if (!matches) continue;
-        if (!state.valid || view.child?.closed || (view.frame && !view.frame.isConnected)) { close(view.id); continue; }
+        if (!state.valid || view.child?.closed || (view.frame && !view.frame.isConnected)) { for (const id of state.authorizationIds || []) closedAuthIds.add(id); close(view.id); continue; }
         select(view.id); return true;
       }
       return false;
+    };
+    const externalConnections = list => {
+      // 后台连接没有完整入口 URL，不能用同源关系推断未验证应用的身份。
+      if (!expected) return [];
+      const knownAuthIds = new Set(closedAuthIds);
+      for (const view of registry.current.values()) {
+        for (const id of launchedAppState(view.handle).authorizationIds || []) knownAuthIds.add(id);
+      }
+      return list.filter(item => !knownAuthIds.has(item.authId) && item.applicationKey?.toLowerCase() === expected);
     };
     setError('');
     if (findExisting()) return;
@@ -114,7 +131,23 @@ export function useWorkspace({ status, info, conn }) {
     launching.current = true; setBusy(true);
     try {
       assertCurrent();
-      if (request.mode === 'popup') { child = window.open('about:blank', '_blank'); if (!child) throw new Error('请允许浏览器打开应用窗口。'); }
+      // 快照只决定是否同步预留弹窗。启动与聚焦以后台实时连接为准。
+      const reservePopup = () => {
+        child = window.open('about:blank', '_blank');
+        if (!child) throw new Error('请允许浏览器打开应用窗口。');
+      };
+      if (request.mode === 'popup' && !externalConnections(connections.current).length) reservePopup();
+      const result = await (await getClient()).call(undefined, 'connect.apps.list', {});
+      assertCurrent();
+      connections.current = result.connections || [];
+      const external = externalConnections(connections.current);
+      if (external.length) {
+        child?.close();
+        focusConnectedOpener(external);
+        setError('该应用已在钱包外打开，不能在钱包内重复打开。请先关闭外部页面，或继续在外部页面使用。');
+        return;
+      }
+      if (request.mode === 'popup' && !child) reservePopup();
       const prepared = request.prepare ? await request.prepare() : { url: request.url, expectedAppPublicKeyHex: expected };
       assertCurrent();
       const url = new URL(prepared.url);

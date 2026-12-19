@@ -661,7 +661,7 @@ function App() {
         </div>
         <div className="workspace-route" role="tabpanel" aria-labelledby="internal-tab" hidden={!!workspace.active}>
         <div className="content">
-          {workspace.error && <p className="error" role="alert">{workspace.error}</p>}
+          {workspace.error && <p className="error" role="alert">{t(workspace.error)}</p>}
           {error && <p className="error">{error}</p>}
       {page === 'overview' && (
         <>
