@@ -11,15 +11,18 @@ importers:
       '@bsv/sdk':
         specifier: 1.10.4
         version: 1.10.4
+      app-manifest-protocol:
+        specifier: file:../../AppManifestProtocol/typescript
+        version: file:../../AppManifestProtocol/typescript
       keyhold:
         specifier: 2.1.0
         version: 2.1.0
       keymaster-api-protocol:
-        specifier: 0.1.11
-        version: 0.1.11
+        specifier: file:../../KeymasterAPIProtocol/typescript
+        version: file:../../KeymasterAPIProtocol/typescript
       keymaster-connect:
-        specifier: 0.9.0
-        version: 0.9.0
+        specifier: file:../../KeymasterConnect
+        version: file:../../KeymasterConnect
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -457,6 +460,10 @@ packages:
     peerDependencies:
       vite: ^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0
 
+  app-manifest-protocol@file:../../AppManifestProtocol/typescript:
+    resolution: {directory: ../../AppManifestProtocol/typescript, type: directory}
+    engines: {node: '>=20.19'}
+
   baseline-browser-mapping@2.11.44:
     resolution: {integrity: sha512-PLpJYAY52EQ4M5wQLvf3P4xUN5YkMKgvSj4blxNwUphH7AqgHzXSscLg1xGVHJp0Q7bWAONvTQ8NjUo3R5ERIw==}
     engines: {node: '>=6.0.0'}
@@ -523,11 +530,11 @@ packages:
   keyhold@2.1.0:
     resolution: {integrity: sha512-MsphUUVSp9VcpNuO5m7Ug4kd1yhUSr8HUBgZ22EzM0PwwzA1SU8fbf0omgy2apBW7yiVY5yX/7ITd2ow5BDvSQ==}
 
-  keymaster-api-protocol@0.1.11:
-    resolution: {integrity: sha512-kQs7/tSbC2xgcePgBKQyuUP+D056zakCMOBT6AxYlj5T77cYLagdmLtMa1/tVcE1t0lDiUMjeMwCWd2kK+PCdQ==}
+  keymaster-api-protocol@file:../../KeymasterAPIProtocol/typescript:
+    resolution: {directory: ../../KeymasterAPIProtocol/typescript, type: directory}
 
-  keymaster-connect@0.9.0:
-    resolution: {integrity: sha512-MzvySLah/HBLLVg0UIMjqalxhMs+YewurJ2hbsG0WZQeDO6g1NVIg0FCJrv/uh7BCw44WckweOWDeGyGa8rtgA==}
+  keymaster-connect@file:../../KeymasterConnect:
+    resolution: {directory: ../../KeymasterConnect, type: directory}
     engines: {node: '>=20.19'}
 
   loose-envify@1.4.0:
@@ -961,6 +968,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  app-manifest-protocol@file:../../AppManifestProtocol/typescript:
+    dependencies:
+      '@noble/curves': 2.5.0
+      '@noble/hashes': 2.5.0
+      cborg: 5.1.6
+
   baseline-browser-mapping@2.11.44: {}
 
   browserslist@4.29.6:
@@ -1026,9 +1039,9 @@ snapshots:
     dependencies:
       '@noble/curves': 2.5.0
 
-  keymaster-api-protocol@0.1.11: {}
+  keymaster-api-protocol@file:../../KeymasterAPIProtocol/typescript: {}
 
-  keymaster-connect@0.9.0:
+  keymaster-connect@file:../../KeymasterConnect:
     dependencies:
       '@adraffy/ens-normalize': 1.11.1
       '@noble/curves': 2.5.0

@@ -1,0 +1,88 @@
+<!doctype html><html><head><meta charset="utf-8"><title></title><style>html,body{margin:0;height:100%;overflow:hidden}</style></head><body><script>"use strict";
+(() => {
+  // src/sandbox.ts
+  var SANDBOX_APP_CSP = "default-src 'none'; script-src blob: 'wasm-unsafe-eval'; style-src blob:; img-src blob: data:; font-src blob: data:; media-src blob:; worker-src blob: data:; connect-src blob:; child-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  var SANDBOX_APP_CSP_META = `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_APP_CSP}">`;
+  function sandboxCarrierMain() {
+    const ALLOW = "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; payment 'none'";
+    let cfg = null;
+    let instanceId = "";
+    let inner = null;
+    let started = false;
+    let innerReady = false;
+    let pendingStartPort = null;
+    let heldAppPort = null;
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || typeof data !== "object") return;
+      if (!started) {
+        if (event.source !== window.parent) return;
+        if (data.type !== "sandbox-carrier-init" || !data.cfg || typeof data.loaderDocument !== "string") return;
+        cfg = data.cfg;
+        instanceId = typeof data.instanceId === "string" ? data.instanceId : cfg.generation;
+        started = true;
+        inner = document.createElement("iframe");
+        inner.setAttribute("sandbox", "allow-scripts");
+        inner.setAttribute("allow", ALLOW);
+        inner.referrerPolicy = "no-referrer";
+        inner.title = "sandbox";
+        inner.style.cssText = "width:100%;height:100%;border:0;display:block";
+        inner.srcdoc = data.loaderDocument;
+        document.body.append(inner);
+        return;
+      }
+      if (!cfg || !inner) return;
+      if (event.source === window.parent) {
+        if (data.type === "sandbox-start") {
+          const port = event.ports?.[0];
+          if (innerReady) {
+            inner.contentWindow?.postMessage(
+              { type: "keymaster-sandbox-start", token: cfg.token, generation: cfg.generation },
+              "*",
+              port ? [port] : []
+            );
+          } else {
+            pendingStartPort = port ?? null;
+          }
+        }
+        return;
+      }
+      if (event.source !== inner.contentWindow) return;
+      if (data.type === "keymaster-sandbox-listening") {
+        innerReady = true;
+        window.parent.postMessage({ type: "sandbox-listening", instanceId, generation: cfg.generation }, "*");
+        if (pendingStartPort) {
+          const port = pendingStartPort;
+          pendingStartPort = null;
+          inner.contentWindow?.postMessage({ type: "keymaster-sandbox-start", token: cfg.token, generation: cfg.generation }, "*", [port]);
+        }
+      } else if (data.type === "keymaster-sandbox-business-port") {
+        const port = event.ports?.[0];
+        if (data.token === cfg.token && data.generation === cfg.generation && port) {
+          window.parent.postMessage({ type: "sandbox-business-port", instanceId, generation: cfg.generation }, "*", [port]);
+        }
+      } else if (data.type === "keymaster-sandbox-business-port-app") {
+        const port = event.ports?.[0];
+        if (data.token === cfg.token && data.generation === cfg.generation && port) {
+          heldAppPort = port;
+        }
+      } else if (data.type === "keymaster-sandbox-shim-ready") {
+        if (data.generation === cfg.generation && heldAppPort) {
+          const port = heldAppPort;
+          heldAppPort = null;
+          inner.contentWindow?.postMessage({ type: "keymaster-sandbox-business-port", generation: cfg.generation }, "*", [port]);
+        }
+      } else if (data.type === "keymaster-sandbox-error") {
+        window.parent.postMessage({ type: "sandbox-error", instanceId, message: String(data.message ?? "") }, "*");
+      }
+    });
+    try {
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "sandbox-carrier-ready" }, "*");
+    } catch {
+    }
+  }
+
+  // src/sandbox-carrier-entry.ts
+  sandboxCarrierMain();
+})();
+</script></body></html>

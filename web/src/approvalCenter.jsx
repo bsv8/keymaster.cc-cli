@@ -5,7 +5,7 @@ import { interpretLockingScript } from 'keymaster-connect/script';
 import { t } from './i18n.js';
 import { useConnectData } from './useConnectData.js';
 import { AppIcon, operationName, eventName } from './appPresentation.jsx';
-import { useMarket, entryPresentation } from './appMarket.jsx';
+import { useLauncher } from './appMarket.jsx';
 
 function fmtTime(ms) {
   try { return new Date(ms).toLocaleString(); } catch { return String(ms); }
@@ -155,8 +155,8 @@ function ActivityGroups({ approvals, history, connections, market, wallet, onInt
   }
   if (!groups.size) return <p className="application-note">{t('还没有应用处理记录。')}</p>;
   return <div className="activity-groups">{[...groups].map(([key, group]) => {
-    const entry = market.entries.find(entry => entry.appPublicKeyHex === key);
-    const display = entry ? entryPresentation(entry, market.deployments) : market.knownApplications?.[key] || {};
+    const entry = market.records.find(entry => entry.appPublicKeyHex === key);
+    const display = entry ? { name: entry.name, icon: entry.icon } : (market.knownApps.find(app => app.applicationKey === key) || {});
     const name = display.name || t('应用连接申请');
     const connected = connectedApps.has(key);
     const status = t(connected ? '已连接' : '未连接');
@@ -184,7 +184,7 @@ async function decide(approval, decision, grantAuto) {
 
 export function GlobalApproval({ wallet, showSettings }) {
   const { approvals, apps, err, history } = useConnectData();
-  const market = useMarket();
+  const market = useLauncher();
   const [settingsOutlet, setSettingsOutlet] = useState(null);
   useEffect(() => { setSettingsOutlet(showSettings ? document.getElementById('application-reminders-settings') : null); }, [showSettings]);
   const autoSeen = useRef(new Set());

@@ -70,3 +70,16 @@ func StorageScope(root, path string) string {
 	sum := sha256.Sum256([]byte(root + path))
 	return "storage.encrypted-file.v1|" + hex.EncodeToString(sum[:])
 }
+
+// CanonicalEntryURL 保留完整路径、查询和片段，来源仅作传输边界。
+func CanonicalEntryURL(raw string) (string, string, error) {
+	origin, err := ParseEntryOrigin(raw)
+	if err != nil {
+		return "", "", err
+	}
+	u, err := whatwg.Parse(raw)
+	if err != nil {
+		return "", "", err
+	}
+	return u.Href(false), origin, nil
+}

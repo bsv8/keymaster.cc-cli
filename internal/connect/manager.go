@@ -16,7 +16,7 @@ type Manager struct {
 	launch    *LaunchStore
 	apps      *AppState
 	conns     *ConnectionStore
-	directory *DirectoryStore
+	launchHistory *LaunchHistoryStore
 	activity  *ActivityStore
 	mu        sync.Mutex
 	// authMu 串行化“授权有效性校验＋许可提交”与“授权撤销/替换”：
@@ -34,7 +34,7 @@ func (m *Manager) SerializedAuthChange(fn func()) {
 }
 
 func NewManager(protocolDir, appsDir string, db *clidb.DB) *Manager {
-	return &Manager{auth: NewAuthStore(protocolDir), queue: NewQueue(), payments: NewPaymentStore(protocolDir), launch: NewLaunchStore(), apps: NewAppState(protocolDir), conns: NewConnectionStore(), directory: NewDirectoryStore(appsDir), activity: NewActivityStore(db)}
+	return &Manager{auth: NewAuthStore(protocolDir), queue: NewQueue(), payments: NewPaymentStore(protocolDir), launch: NewLaunchStore(), apps: NewAppState(protocolDir), conns: NewConnectionStore(), launchHistory: NewLaunchHistoryStore(protocolDir), activity: NewActivityStore(db)}
 }
 
 func (m *Manager) AuthStore() *AuthStore     { return m.auth }
@@ -48,7 +48,7 @@ func (m *Manager) Permissions() *AppState        { return m.apps }
 func (m *Manager) History() *AppState            { return m.apps }
 func (m *Manager) AppState() *AppState           { return m.apps }
 func (m *Manager) Connections() *ConnectionStore { return m.conns }
-func (m *Manager) Directory() *DirectoryStore    { return m.directory }
+func (m *Manager) LaunchHistory() *LaunchHistoryStore { return m.launchHistory }
 func (m *Manager) Activity() *ActivityStore      { return m.activity }
 
 func (m *Manager) Load() error {
@@ -61,7 +61,7 @@ func (m *Manager) Load() error {
 	if err := m.apps.Load(); err != nil {
 		return err
 	}
-	if err := m.directory.Load(); err != nil {
+	if err := m.launchHistory.Load(); err != nil {
 		return err
 	}
 	if err := m.activity.Load(); err != nil {

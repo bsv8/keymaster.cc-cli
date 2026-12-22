@@ -19,60 +19,46 @@ func (d *Daemon) appsAPIPlugin() webloom.Plugin {
 			res, perr := d.opConnectLaunchIssue(ctx, p)
 			return res, nil, perr
 		},
-		kmapi.MethodConnectDirectoryList: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
-			res, perr := d.opConnectDirectoryList(ctx)
+		kmapi.MethodConnectLauncherList: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			res, perr := d.opConnectLauncherList(ctx)
 			return res, nil, perr
 		},
-		kmapi.MethodConnectDirectoryRemove: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
-			var p kmapi.ConnectDirectoryRemoveRequest
+		kmapi.MethodConnectLauncherRemove: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			var p kmapi.ConnectLauncherRemoveRequest
 			if err := decodeStrict(params, &p); err != nil {
 				return nil, nil, errDetail(kmapi.ErrBadRequest, "参数非法")
 			}
-			res, perr := d.opConnectDirectoryRemove(ctx, p)
+			res, perr := d.opConnectLauncherRemove(ctx, p)
 			return res, nil, perr
 		},
-		kmapi.MethodConnectDirectoryFavorite: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
-			var p kmapi.ConnectDirectoryFavoriteRequest
+		kmapi.MethodConnectFilesPrepare: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			var p kmapi.ConnectFilesPrepareRequest
 			if err := decodeStrict(params, &p); err != nil {
 				return nil, nil, errDetail(kmapi.ErrBadRequest, "参数非法")
 			}
-			res, perr := d.opConnectDirectoryFavorite(ctx, p)
-			return res, nil, perr
+			return d.opConnectFilesPrepare(ctx, p, attachments)
 		},
-		kmapi.MethodConnectDirectorySelect: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
-			var p kmapi.ConnectDirectorySelectRequest
+		kmapi.MethodConnectFilesChunk: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			var p kmapi.ConnectFilesChunkRequest
 			if err := decodeStrict(params, &p); err != nil {
-				return nil, nil, errDetail(kmapi.ErrBadRequest, err.Error())
+				return nil, nil, errDetail(kmapi.ErrBadRequest, "参数非法")
 			}
-			res, perr := d.opConnectDirectorySelect(ctx, p)
-			return res, nil, perr
+			return d.opConnectFilesChunk(ctx, p)
 		},
-		kmapi.MethodConnectDeploymentInstall: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
-			var p kmapi.ConnectDeploymentInstallRequest
+		kmapi.MethodConnectFilesFinish: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			var p kmapi.ConnectFilesFinishRequest
 			if err := decodeStrict(params, &p); err != nil {
-				return nil, nil, errDetail(kmapi.ErrBadRequest, err.Error())
+				return nil, nil, errDetail(kmapi.ErrBadRequest, "参数非法")
 			}
-			res, perr := d.opConnectDeploymentInstall(ctx, p)
+			res, perr := d.opConnectFilesFinish(ctx, p)
 			return res, nil, perr
 		},
-		kmapi.MethodConnectDeploymentStart: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
-			var p kmapi.ConnectDeploymentStartRequest
+		kmapi.MethodConnectFilesAbort: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			var p kmapi.ConnectFilesAbortRequest
 			if err := decodeStrict(params, &p); err != nil {
-				return nil, nil, errDetail(kmapi.ErrBadRequest, err.Error())
+				return nil, nil, errDetail(kmapi.ErrBadRequest, "参数非法")
 			}
-			res, perr := d.opConnectDeploymentStart(ctx, p)
-			return res, nil, perr
-		},
-		kmapi.MethodConnectDeploymentStop: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
-			var p kmapi.ConnectDeploymentStopRequest
-			if err := decodeStrict(params, &p); err != nil {
-				return nil, nil, errDetail(kmapi.ErrBadRequest, err.Error())
-			}
-			res, perr := d.opConnectDeploymentStop(ctx, p)
-			return res, nil, perr
-		},
-		kmapi.MethodConnectDeploymentList: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
-			res, perr := d.opConnectDeploymentList(ctx)
+			res, perr := d.opConnectFilesAbort(ctx, p)
 			return res, nil, perr
 		},
 	})

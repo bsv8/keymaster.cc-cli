@@ -190,6 +190,69 @@ export function registerLaunchedApp({ origin, getSource, kind = 'window', child 
   return handle;
 }
 
+// 沙箱应用上下文：不透明来源 iframe，逻辑受众为 keymaster-app:<pubkey>。
+// 业务流量只走承载页转交的专属业务 MessagePort（端口适配器为 Receiver peer），
+// 窗口消息不能认领沙箱身份；URL Receiver 不放宽。
+export function registerSandboxApp({ aud, sandboxInstanceId, onEntryLoaded, onEntryError }) {
+  const holder = { origin: aud, aud, sandboxInstanceId, kind: 'sandbox', child: null, port: null, portHandler: null, closedByHost: false, onEntryLoaded, onEntryError, adapter: null, getSource: null };
+  holder.adapter = {
+    get closed() { return holder.closedByHost; },
+    postMessage(message) { try { holder.port?.postMessage(message); } catch { /* 端口已失效 */ } },
+  };
+  holder.getSource = () => holder.adapter;
+  const appReceiver = new KeymasterConnectReceiver({
+    peer: () => ({ mode: 'sandbox', source: holder.adapter, aud: holder.aud }),
+    lifecycle: receiverLifecycle,
+    identity: receiverIdentity,
+    send: receiverSend,
+    onMessageSent: makeActivityReporter(),
+  });
+  const handle = `launched-${++launchedSeq}`;
+  launchedApps.set(handle, { receiver: appReceiver, holder });
+  return handle;
+}
+
+/** 绑定承载页转交的业务端口：此后该实例的全部业务流量只走端口。 */
+export function attachSandboxPort(handle, port) {
+  const app = launchedApps.get(handle);
+  if (!app || !port) return;
+  const holder = app.holder;
+  if (holder.port === port) return;
+  holder.port = port;
+  const handler = async (ev) => {
+    const data = ev.data || {};
+    if (data.type === 'keymaster-sandbox-entry-loaded') { holder.onEntryLoaded?.(); return; }
+    if (data.type === 'keymaster-sandbox-entry-error') { holder.onEntryError?.(String(data.message || '沙箱入口运行失败')); return; }
+    if (data.type === 'keymaster-sandbox-port-bound') return;
+    const msg = { source: holder.adapter, origin: 'null', data, userActivation: ev.userActivation ? { isActive: ev.userActivation.isActive === true } : null };
+    try {
+      const cancelled = app.receiver.acceptCancel(msg);
+      if (cancelled) { await handleCancel(app.receiver, cancelled); return; }
+      let req = null;
+      try { req = await app.receiver.accept(msg); } catch { return; }
+      if (!req) return;
+      handleRequest(req, app.receiver).catch((e) => {
+        try { app.receiver.replyError(req, { code: 'internal_error', message: String(e?.message || e) }); } catch { /* ignore */ }
+        inflightByReceiver.get(app.receiver)?.delete(req.id);
+      });
+    } catch { /* ignore */ }
+  };
+  holder.portHandler = handler;
+  port.addEventListener('message', handler);
+  try { port.start?.(); } catch { /* 已启动端口重复 start 无害 */ }
+}
+
+function sandboxInfoForReceiver(recv) {
+  for (const app of launchedApps.values()) {
+    if (app.receiver === recv && app.holder.kind === 'sandbox') return app.holder;
+  }
+  return null;
+}
+
+// apps.launch 成功后后台返回内部实例引用；宿主据此在工作区建立沙箱视图。
+let sandboxInstanceHandler = null;
+export function setSandboxInstanceHandler(fn) { sandboxInstanceHandler = fn; }
+
 // 只允许聚焦本页 Receiver 实际持有目标授权的外部窗口。
 export function focusConnectedOpener(connections) {
   const ids = authzByReceiver.get(receiver);
@@ -217,6 +280,14 @@ export function teardownLaunchedApp(handle, { notify = true } = {}) {
   if (!app) return false;
   launchedApps.delete(handle);
   const recv = app.receiver;
+  if (app.holder.kind === 'sandbox') {
+    app.holder.closedByHost = true;
+    if (app.holder.port && app.holder.portHandler) {
+      try { app.holder.port.removeEventListener('message', app.holder.portHandler); } catch { /* ignore */ }
+    }
+    app.holder.port = null;
+    app.holder.portHandler = null;
+  }
   let source = null;
   try { source = app.holder.getSource() || null; } catch { source = null; }
   const inflight = inflightByReceiver.get(recv);
@@ -332,7 +403,7 @@ export async function initConnectReceiver(onApproval) {
     onMessageSent: makeActivityReporter(),
   });
   window.addEventListener('message', async (ev) => {
-    const msg = { source: ev.source, origin: ev.origin, data: ev.data };
+    const msg = { source: ev.source, origin: ev.origin, data: ev.data, userActivation: ev.userActivation ? { isActive: ev.userActivation.isActive === true } : null };
     if (msg.data?.v === 1 && msg.data.type === 'client_unloaded' && typeof msg.data.bindingId === 'string') {
       for (const [handle, app] of launchedApps) {
         const source = app.holder.getSource();
@@ -404,6 +475,14 @@ export async function initConnectReceiver(onApproval) {
 }
 
 function sdkError(method, perr) {
+  if (method === 'apps.launch') {
+    const message = perr?.message || '';
+    for (const code of ['apps_launch_no_seller', 'apps_launch_invalid_manifest', 'apps_launch_gesture_required', 'apps_launch_unavailable', 'app_version_downgrade']) {
+      if (message.includes(code)) return { code, message };
+    }
+    if (perr?.code === 'BAD_REQUEST') return { code: 'invalid_request', message };
+    return { code: 'internal_error', message };
+  }
   const code = perr?.code || 'internal_error';
   const message = perr?.message || 'Internal error';
   // 授权本身失效（非业务对象缺失）：统一回 authorization_expired，调用方按恢复语义处理。
@@ -479,7 +558,8 @@ async function handleRequest(req, recv) {
   try {
     const client = await getClient();
     const method = req.method;
-    const origin = req.origin;
+    const sandboxHolder = sandboxInfoForReceiver(recv);
+    const origin = sandboxHolder ? sandboxHolder.aud : req.origin;
     const params = { ...(req.params || {}) };
 
     if (isEstablishing(method)) {
@@ -489,6 +569,7 @@ async function handleRequest(req, recv) {
       }
       const raw = await client.callWithBinary({ signal }, 'connect.request.exec', {
         method, params, origin, requestId: req.id,
+        ...(sandboxHolder ? { sandboxInstanceId: sandboxHolder.sandboxInstanceId } : {}),
       }, activityRequestAttachment(req, webActivityOperationId));
       const res = raw?.result ?? raw;
       if (res && res.approvalId) {
@@ -539,7 +620,9 @@ async function handleRequest(req, recv) {
       }
       return b;
     };
-    if (method === 'cipher.encrypt') {
+    if (method === 'apps.launch') {
+      takeBinary(params, 'manifest', 'manifest');
+    } else if (method === 'cipher.encrypt') {
       takeBinary(params, 'content', 'content');
     } else if (method === 'cipher.decrypt') {
       takeBinary(params, 'nonce', 'nonce');
@@ -549,7 +632,10 @@ async function handleRequest(req, recv) {
     }
 
     Object.assign(attachments, activityRequestAttachment(req, webActivityOperationId));
-    const execParams = { method, params, origin, authorizationId, requestId: req.id };
+    const execParams = { method, params, origin, authorizationId, requestId: req.id,
+      ...(sandboxHolder ? { sandboxInstanceId: sandboxHolder.sandboxInstanceId } : {}),
+      ...(method === 'apps.launch' && req.userActivation ? { userActivationActive: req.userActivation.isActive === true } : {}),
+    };
     // 始终经 callWithBinary：服务端可能在响应中附带二进制（get/decrypt），
     // 普通 call 会丢弃这些附件并导致后续转换失败。
     const raw = await client.callWithBinary({ signal }, 'connect.request.exec', execParams, attachments);
@@ -569,6 +655,40 @@ async function handleRequest(req, recv) {
       const profiles = await new Response(stream).json();
       recv.replyResult(req, profiles);
     } else {
+      if (method === 'apps.launch' && raw.result?.sandboxInstanceId) {
+        const instanceId = raw.result.sandboxInstanceId;
+        const appPublicKeyHex = raw.result.appPublicKeyHex;
+        const manifestSeedHashHex = raw.result.manifestSeedHashHex;
+        delete raw.result.sandboxInstanceId;
+        // 工作区未接管时只回收本次首次准备的实例，绝不撤销其他页面的运行实例。
+        const releaseUnhosted = async () => {
+          if (raw.result.status !== 'launched') return;
+          await client.call(undefined, 'connect.files.abort', { instanceId }).catch(error => {
+            if (import.meta.env.DEV) console.debug('[connect] sandbox abort failed', error?.name);
+          });
+        };
+        if (!sandboxInstanceHandler) {
+          await releaseUnhosted();
+          recv.replyError(req, { code: 'apps_launch_unavailable', message: 'No workspace available to host the sandbox' });
+          return;
+        }
+        try {
+          const outcome = await sandboxInstanceHandler({ instanceId, appPublicKeyHex, manifestSeedHashHex });
+          // 宿主必须返回明确的 launched/focused；未知结果不默认成功。
+          if (outcome?.status === 'focused') raw.result.status = 'focused';
+          else if (outcome?.status === 'launched') raw.result.status = 'launched';
+          else {
+            await releaseUnhosted();
+            recv.replyError(req, { code: 'apps_launch_unavailable', message: 'Sandbox launch did not complete' });
+            return;
+          }
+        } catch (e) {
+          await releaseUnhosted();
+          const code = e && typeof e.code === 'string' && e.code.startsWith('apps_') ? e.code : 'apps_launch_unavailable';
+          recv.replyError(req, { code, message: String(e?.message || e) });
+          return;
+        }
+      }
       recv.replyResult(req, toSdkResult(method, raw.result, raw.binaries || {}));
     }
   } catch (e) {

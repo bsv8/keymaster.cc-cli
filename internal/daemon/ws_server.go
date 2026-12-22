@@ -594,6 +594,7 @@ func (c *wsConn) cleanup() {
 	}
 	c.closed = true
 	c.closeMu.Unlock()
+	c.daemon.closeWorkspaceSandboxes(c.connID)
 	// TCP 关闭或心跳超时都走这里，不依赖浏览器卸载消息。
 	if c.daemon.connectMgr != nil && c.daemon.connectMgr.Connections() != nil {
 		if c.daemon.connectMgr.Connections().CloseOwner(c.connID) > 0 {

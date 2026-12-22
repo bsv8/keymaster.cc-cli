@@ -1,8 +1,32 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+function sandboxCarrierHeaders() {
+  return {
+    name: 'sandbox-carrier-headers',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.split('?', 1)[0] === '/sandbox-carrier.html') {
+          response.setHeader('Content-Security-Policy', "frame-src 'none'");
+          response.setHeader('Cache-Control', 'no-cache');
+        }
+        next();
+      });
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.split('?', 1)[0] === '/sandbox-carrier.html') {
+          response.setHeader('Content-Security-Policy', "frame-src 'none'");
+          response.setHeader('Cache-Control', 'no-cache');
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), sandboxCarrierHeaders()],
   server: {
     port: 5173,
     proxy: {

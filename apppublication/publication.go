@@ -74,7 +74,11 @@ func (p *Publication) Display() AppDisplay {
 	return AppDisplay{Name: p.Name, Description: p.Description, Icon: icon}
 }
 func (p *Publication) FilesDisplay() AppDisplay {
-	return AppDisplay{Name: p.Name, Description: p.Description, Icon: p.Files.Icon}
+	icon := ""
+	if p.Files != nil {
+		icon = p.Files.Icon
+	}
+	return AppDisplay{Name: p.Name, Description: p.Description, Icon: icon}
 }
 func ValidateAppPubKey(value string) (string, error) {
 	if !appPubPattern.MatchString(value) {
@@ -279,17 +283,11 @@ func parsePublication(value any) (*Publication, error) {
 		return nil, fmt.Errorf("publication object required")
 	}
 	kind, _ := m["kind"].(string)
-	keys := []string{"version", "appVersion", "kind", "appPublicKeyHex", "name", "description"}
-	switch kind {
-	case "url":
-		keys = append(keys, "urls")
-	case "files":
-		keys = append(keys, "files")
-	case "both":
-		keys = append(keys, "urls", "files")
-	default:
-		return nil, fmt.Errorf("publication kind invalid")
+	if kind != "url" {
+		// URL 证明只签署 URL 渠道；Files 身份只来自已验证应用单。
+		return nil, fmt.Errorf("publication kind invalid: url proof only")
 	}
+	keys := []string{"version", "appVersion", "kind", "appPublicKeyHex", "name", "description", "urls"}
 	if _, e := exact(m, keys...); e != nil {
 		return nil, e
 	}
@@ -313,7 +311,7 @@ func parsePublication(value any) (*Publication, error) {
 	if _, e = ParseDisplay(map[string]any{"name": p.Name, "description": p.Description, "icon": "valid"}); e != nil {
 		return nil, e
 	}
-	if kind != "files" {
+	{
 		items, ok := m["urls"].([]any)
 		if !ok || len(items) == 0 {
 			return nil, fmt.Errorf("URL channel missing")
@@ -334,47 +332,6 @@ func parsePublication(value any) (*Publication, error) {
 				}
 			}
 		}
-	}
-	if p.Files != nil {
-		f, e := exact(m["files"], "entrySeedhashhex", "icon", "files")
-		if e != nil {
-			return nil, e
-		}
-		if !seedHashPattern.MatchString(p.Files.EntrySeedhashhex) || !seedHashPattern.MatchString(p.Files.Icon) {
-			return nil, fmt.Errorf("invalid Files seeds")
-		}
-		items, ok := f["files"].([]any)
-		if !ok || len(items) > MaxFilesEntries {
-			return nil, fmt.Errorf("manifest invalid")
-		}
-		last := ""
-		icon := false
-		for i, item := range items {
-			if _, e = exact(item, "path", "mime", "size", "seedhashhex"); e != nil {
-				return nil, e
-			}
-			entry := p.Files.Files[i]
-			if e = validateManifestPath(entry.Path); e != nil {
-				return nil, e
-			}
-			if !pathLess(last, entry.Path) || entry.Size < 0 || entry.Size > 9007199254740991 || !seedHashPattern.MatchString(entry.SeedHashHex) || entry.MIME == "" || utf8.RuneCountInString(entry.MIME) > 256 || trimDisplayText(entry.MIME) != entry.MIME || strings.ContainsAny(entry.MIME, "\r\n") {
-				return nil, fmt.Errorf("manifest item invalid")
-			}
-			for _, r := range entry.MIME {
-				if r < 32 || (r >= 127 && r <= 159) {
-					return nil, fmt.Errorf("invalid MIME control")
-				}
-			}
-			last = entry.Path
-			if entry.SeedHashHex == p.Files.Icon {
-				icon = true
-			}
-		}
-		if !icon {
-			return nil, fmt.Errorf("icon seed absent from manifest")
-		}
-	} else if kind != "url" {
-		return nil, fmt.Errorf("Files channel missing")
 	}
 	return &p, nil
 }

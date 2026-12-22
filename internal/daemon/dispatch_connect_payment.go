@@ -519,7 +519,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 		auth.AuthorizationID, requestID,
 		"payment.pay",
 		map[string]any{"clientRequestId": clientRequestID, "paymentKey": key, "requestDigest": digest, "outputs": outputsToMaps(outputs), "feeSatoshis": prepared.Fee, "changeSatoshis": prepared.Change, "templateDigest": frozenRec.TemplateDigest, "mapPublication": mapPlan, "outputKind": outputKind, "interpretation": parsed.Interpretation, "domainRegistrationQuote": parsed.QuotePlan, "domainOrder": parsed.OrderPlan},
-		origin, nil, auth.AppPublicKeyHex, auth.DeploymentID,
+		origin, nil, auth.AppPublicKeyHex, auth.SandboxInstanceID,
 	)
 	// 回写 ApprovalID，使重启收敛可区分“审批从未创建”与“审批可能已执行”。
 	// 条件更新：期间记录被改写则放弃本次审批，禁止旧快照覆盖后续状态。

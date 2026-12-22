@@ -12,7 +12,6 @@ import { ApplicationWorkspace, WorkspaceTabs, useWorkspace, useApplicationWorksp
 import { OverviewApps } from './overviewApps.jsx';
 import { GlobalApproval } from './approvalCenter.jsx';
 import { MarketPage, AppDetailPage } from './appMarket.jsx';
-import { MarketSettingsPage } from './marketSettings.jsx';
 import { ArbitrationSettings } from './arbitrationSettings.jsx';
 import { DomainSettings } from './domainSettings.jsx';
 import { PluginDiagnosticsPage } from './pluginDiagnostics.jsx';
@@ -24,7 +23,7 @@ const TABS = [
   { id: 'files', label: '文件' },
   { id: 'collect', label: '采集' },
   { id: 'settings', label: '设置' },
-  { id: 'apps', label: '应用市场' },
+  { id: 'apps', label: '应用' },
   { id: 'plugins', label: '插件' },
 ];
 
@@ -415,12 +414,12 @@ function SettingsPage() {
 /** 工作区持有应用，内部路由导航不会结束应用连接。 */
 
 function App() {
-  const pageFromLocation = () => window.location.pathname.startsWith('/app/') ? window.location.pathname : TABS.find(tab => `/${tab.id}` === window.location.pathname)?.id ?? (window.location.pathname === '/settings/plugins' ? 'plugins' : window.location.pathname === '/settings/market' ? 'market-settings' : 'overview');
+  const pageFromLocation = () => window.location.pathname.startsWith('/app/') ? window.location.pathname : TABS.find(tab => `/${tab.id}` === window.location.pathname)?.id ?? (window.location.pathname === '/settings/plugins' ? 'plugins' : window.location.pathname === '/settings/market' ? 'apps' : 'overview');
   const [page, updatePage] = useState(pageFromLocation);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const setPage = (next) => {
     workspace.select(null);
-    const path = next === 'overview' ? '/' : next === 'plugins' ? '/settings/plugins' : next === 'market-settings' ? '/settings/market' : next.startsWith('/') ? next : `/${next}`;
+    const path = next === 'overview' ? '/' : next === 'plugins' ? '/settings/plugins' : next.startsWith('/') ? next : `/${next}`;
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
     updatePage(pageFromLocation());
   };
@@ -785,7 +784,6 @@ function App() {
 
       {page === 'apps' && <MarketPage navigate={setPage} />}
       {page.startsWith('/app/') && <AppDetailPage key={page} appId={page.slice(5)} navigate={setPage} />}
-      {page === 'market-settings' && <MarketSettingsPage navigate={setPage} />}
       {page === 'plugins' && <PluginDiagnosticsPage />}
 
           <p className="hint">{t('外观偏好仅存于当前浏览器。远程访问请自备反向代理与认证。')}</p>

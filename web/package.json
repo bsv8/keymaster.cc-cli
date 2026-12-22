@@ -14,11 +14,12 @@
   "dependencies": {
     "@bsv/sdk": "1.10.4",
     "keyhold": "2.1.0",
-    "keymaster-api-protocol": "0.1.11",
-    "keymaster-connect": "0.9.0",
+    "keymaster-api-protocol": "file:../../KeymasterAPIProtocol/typescript",
+    "keymaster-connect": "file:../../KeymasterConnect",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "webloom-framework": "0.6.3"
+    "webloom-framework": "0.6.3",
+    "app-manifest-protocol": "file:../../AppManifestProtocol/typescript"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "4.7.0",

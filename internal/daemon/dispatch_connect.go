@@ -38,6 +38,8 @@ func connectRequirement(method string) (requirement string, ok bool) {
 		return "", true
 	case method == "domain.profiles" || method == "domain.get_public_key":
 		return "", true
+	case method == "apps.launch":
+		return "", true
 	case method == "channel.publish" || method == "channel.subscription_set":
 		return "", true
 	case method == "msfile.stat" || method == "msfile.seed.read" || method == "msfile.block.read":
@@ -288,11 +290,8 @@ func (d *Daemon) validateConnectAuth(authorizationID, origin string) (connect.Au
 	if connect.ApplicationKey(a.AppPublicKeyHex) == "" {
 		return connect.Auth{}, errDetail(kmapi.ErrOriginRejected, "verified App identity required")
 	}
-	if a.DeploymentID != "" {
-		r, ok := d.deployments.Identity(a.Origin)
-		if !ok || r.DeploymentID != a.DeploymentID || r.AppPublicKeyHex != a.AppPublicKeyHex || r.Generation != a.DeploymentGeneration {
-			return connect.Auth{}, errDetail(kmapi.ErrNotFound, "deployment no longer active")
-		}
+	if a.SandboxInstanceID != "" && !d.sandboxAuthValid(a) {
+		return connect.Auth{}, errDetail(kmapi.ErrNotFound, "sandbox instance no longer active")
 	}
 	if a.Generation == "" || a.Generation != d.connectMgr.Generation() {
 		return connect.Auth{}, errDetail(kmapi.ErrNotFound, "授权已过期，请重新登录")
@@ -342,11 +341,8 @@ func (d *Daemon) lookupValidAuth(authorizationID, origin string) (connect.Auth, 
 	if connect.ApplicationKey(a.AppPublicKeyHex) == "" {
 		return connect.Auth{}, errDetail(kmapi.ErrOriginRejected, "verified App identity required")
 	}
-	if a.DeploymentID != "" {
-		r, ok := d.deployments.Identity(a.Origin)
-		if !ok || r.DeploymentID != a.DeploymentID || r.AppPublicKeyHex != a.AppPublicKeyHex || r.Generation != a.DeploymentGeneration {
-			return connect.Auth{}, errDetail(kmapi.ErrNotFound, "deployment no longer active")
-		}
+	if a.SandboxInstanceID != "" && !d.sandboxAuthValid(a) {
+		return connect.Auth{}, errDetail(kmapi.ErrNotFound, "sandbox instance no longer active")
 	}
 	if a.Generation == "" || a.Generation != d.connectMgr.Generation() {
 		return connect.Auth{}, errDetail(kmapi.ErrNotFound, "授权已过期，请重新登录")
@@ -384,11 +380,8 @@ func (d *Daemon) recheckAuthLive(authorizationID string) (connect.Auth, *kmapi.E
 	if connect.ApplicationKey(a.AppPublicKeyHex) == "" {
 		return connect.Auth{}, errDetail(kmapi.ErrOriginRejected, "verified App identity required")
 	}
-	if a.DeploymentID != "" {
-		r, ok := d.deployments.Identity(a.Origin)
-		if !ok || r.DeploymentID != a.DeploymentID || r.AppPublicKeyHex != a.AppPublicKeyHex || r.Generation != a.DeploymentGeneration {
-			return connect.Auth{}, errDetail(kmapi.ErrNotFound, "deployment no longer active")
-		}
+	if a.SandboxInstanceID != "" && !d.sandboxAuthValid(a) {
+		return connect.Auth{}, errDetail(kmapi.ErrNotFound, "sandbox instance no longer active")
 	}
 	if a.Generation == "" || a.Generation != d.connectMgr.Generation() {
 		return connect.Auth{}, errDetail(kmapi.ErrNotFound, "授权已过期，请重新登录")
@@ -518,9 +511,26 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		if strings.TrimSpace(origin) == "" {
 			return nil, nil, errDetail(kmapi.ErrBadRequest, "origin 缺失")
 		}
-		canonical, cerr := connect.CanonicalOrigin(strings.TrimSpace(origin))
-		if cerr != nil {
-			return nil, nil, errDetail(kmapi.ErrBadRequest, "origin 必须为精确 HTTP(S) origin")
+		sandboxInstanceID := ""
+		if p.SandboxInstanceID != nil {
+			sandboxInstanceID = *p.SandboxInstanceID
+		}
+		var canonical string
+		if sandboxInstanceID != "" {
+			inst, ok := d.sandboxInstanceByID(sandboxInstanceID)
+			if !ok {
+				return nil, nil, errDetail(kmapi.ErrOriginRejected, "sandbox instance no longer active")
+			}
+			canonical = inst.aud
+			if strings.TrimSpace(origin) != "" && strings.TrimSpace(origin) != canonical {
+				return nil, nil, errDetail(kmapi.ErrOriginRejected, "sandbox audience mismatch")
+			}
+		} else {
+			var cerr error
+			canonical, cerr = connect.CanonicalOrigin(strings.TrimSpace(origin))
+			if cerr != nil {
+				return nil, nil, errDetail(kmapi.ErrBadRequest, "origin 必须为精确 HTTP(S) origin")
+			}
 		}
 		transportReqID := ""
 		if p.RequestID != nil {
@@ -542,7 +552,7 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 			b, _ := json.Marshal(p.Params)
 			_ = json.Unmarshal(b, &paramsMap)
 		}
-		appHex, deploymentID, display, identityErr := d.verifiedConnectSource(paramsMap, canonical)
+		appHex, sandboxID, display, publication, identityErr := d.verifiedConnectSource(paramsMap, canonical, sandboxInstanceID)
 		if identityErr != nil {
 			now := time.Now().UnixMilli()
 			d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": "origin_rejected"})
@@ -560,7 +570,19 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 				s.AppName = display.Name
 			}
 		})
-		a := d.connectMgr.Queue().CreateFull("", transportReqID, method, paramsMap, canonical, nil, appHex, deploymentID, d.deploymentGeneration(canonical))
+		if publication != nil {
+			if networkNow, walletNow, werr := d.currentWalletIdentity(); werr == nil && d.connectMgr.LaunchHistory().FloorViolated(networkNow, walletNow, appHex, publication.AppVersion) {
+				now := time.Now().UnixMilli()
+				d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": "app_version_downgrade"})
+				d.updateActivitySession(activitySession.ID, func(s *connect.ActivitySession) {
+					s.Status = "failed"
+					s.EndedAt = now
+					s.EndReason = "app_version_downgrade"
+				})
+				return nil, nil, errDetail(kmapi.ErrOriginRejected, "app_version_downgrade: 应用版本低于本地最低版本")
+			}
+		}
+		a := d.connectMgr.Queue().CreateFull("", transportReqID, method, paramsMap, canonical, nil, appHex, sandboxID)
 		d.linkActivityApproval(activityOp.ID, a.ID)
 		d.publishConnect()
 		return map[string]any{"approvalId": a.ID, "status": "pending"}, nil, nil
@@ -648,6 +670,20 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 	}
 	// 统一流程：校验参数生成不可变快照 → 查自动许可 → 无许可建待办，有许可走同一业务路径。
 	paramsSnap := d.paramsMapOf(p)
+	if method == "apps.launch" {
+		res, perr := d.execAppsLaunch(ctx, auth, paramsSnap, attachments, p)
+		if perr != nil {
+			d.finishActivityOperation(activityOp, "failed", map[string]any{"errorCode": string(perr.Code)})
+			return nil, nil, perr
+		}
+		d.finishActivityOperation(activityOp, "succeeded", map[string]any{"auto": true})
+		d.recordApprovalHistory(connect.Approval{
+			ID:     "",
+			Method: method, Origin: origin, AppPublicKeyHex: auth.AppPublicKeyHex,
+		}, "executed", true, "")
+		d.publishConnect()
+		return res, nil, nil
+	}
 	if connect.IsApprovalMethod(method) {
 		snap, verr := validateBusinessParams(method, paramsSnap)
 		if verr != nil {
@@ -717,7 +753,7 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		}
 		// 其余四类：一次装配完整待办（原授权引用、原传输请求 ID、期限、参数快照与
 		// 二进制附件同一锁内深拷贝），返回前即进入可批准队列，无“先可见后补齐”窗口。
-		appr := d.connectMgr.Queue().CreateFull(auth.AuthorizationID, transportReqID, method, snap, origin, attachments, auth.AppPublicKeyHex, auth.DeploymentID, auth.DeploymentGeneration)
+		appr := d.connectMgr.Queue().CreateFull(auth.AuthorizationID, transportReqID, method, snap, origin, attachments, auth.AppPublicKeyHex, auth.SandboxInstanceID)
 		d.linkActivityApproval(activityOp.ID, appr.ID)
 		d.publishConnect()
 		return map[string]any{"approvalId": appr.ID, "status": "pending"}, nil, nil
@@ -797,20 +833,7 @@ func (d *Daemon) opConnectLaunchIssue(ctx context.Context, p kmapi.ConnectLaunch
 			return nil, errDetail(kmapi.ErrBadRequest, "launch URL origin mismatch")
 		}
 	}
-	if id := stringOrEmpty(p.DeploymentID); id != "" {
-		active, ok := d.deployments.Identity(canonical)
-		if !ok || active.DeploymentID != id {
-			return nil, errDetail(kmapi.ErrOriginRejected, "deployment no longer active")
-		}
-		// 目录 Files 启动在签发令牌前核对当前目录对应渠道的证明摘要；
-		// 已安装部署走同一检查，不回退到独立启动。
-		if err := d.verifyDirectoryFilesDeployment(stringOrEmpty(p.ExpectedAppPublicKeyHex), id); err != nil {
-			return nil, errDetail(kmapi.ErrBadRequest, err.Error())
-		}
-	} else if _, ok := d.deployments.Identity(canonical); ok {
-		return nil, errDetail(kmapi.ErrOriginRejected, "Files launch requires active deployment context")
-	}
-	rec, err := d.connectMgr.LaunchStore().Issue(canonical, info.BsvNetwork, walletPub, d.connectMgr.Generation(), connect.LaunchTTL, stringOrEmpty(p.ExpectedAppPublicKeyHex), stringOrEmpty(p.DeploymentID), stringOrEmpty(p.URL), d.deploymentGeneration(canonical))
+	rec, err := d.connectMgr.LaunchStore().Issue(canonical, info.BsvNetwork, walletPub, d.connectMgr.Generation(), connect.LaunchTTL, stringOrEmpty(p.ExpectedAppPublicKeyHex), stringOrEmpty(p.URL))
 	if err != nil {
 		return nil, errDetail(kmapi.ErrInternal, "签发启动令牌失败")
 	}
@@ -938,21 +961,21 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 	// connect.auth.revoke（按 App 公钥全撤）。
 	// 启动消费 proof 仅作一致性核对：提交的证明须与令牌绑定的来源一致，
 	// 不一致直接拒绝；身份与展示资料合用这一条已验证结果，不写目录数据。
-	launchAppHex, deploymentID, display, identityErr := d.verifiedConnectSource(paramsMap, canonical)
+	launchAppHex, _, display, publication, identityErr := d.verifiedConnectSource(paramsMap, canonical, "")
 	if identityErr != nil {
 		return nil, nil, errDetail(kmapi.ErrOriginRejected, identityErr.Error())
 	}
 	if rec.ExpectedAppPublicKeyHex != "" && rec.ExpectedAppPublicKeyHex != launchAppHex {
 		return nil, nil, errDetail(kmapi.ErrOriginRejected, "App public key differs from directory target")
 	}
-	if rec.DeploymentID != deploymentID || rec.DeploymentGeneration != d.deploymentGeneration(canonical) {
-		return nil, nil, errDetail(kmapi.ErrOriginRejected, "deployment launch context mismatch")
+	if publication != nil && d.connectMgr.LaunchHistory().FloorViolated(info.BsvNetwork, walletPub, launchAppHex, publication.AppVersion) {
+		return nil, nil, errDetail(kmapi.ErrOriginRejected, "app_version_downgrade: 应用版本低于本地最低版本")
 	}
 	savedAuth := connect.Auth{
 		AuthorizationID: authorizationID,
 		Origin:          canonical, Network: info.BsvNetwork, WalletPublicKey: walletPub,
 		Generation:      d.connectMgr.Generation(),
-		AppPublicKeyHex: launchAppHex, DeploymentID: deploymentID, DeploymentGeneration: rec.DeploymentGeneration,
+		AppPublicKeyHex: launchAppHex,
 	}
 	// 建连结果只用于连接与使用记录，不写入发布资料。展示资料随使用记录
 	// 保存；被用户删除的 App 通过新连接恢复管理资格。
@@ -960,9 +983,6 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 		if err := d.connectMgr.Permissions().RememberDisplay(launchAppHex, display); err != nil {
 			return nil, nil, errDetail(kmapi.ErrInternal, "保存应用资料失败")
 		}
-	}
-	if err := d.connectMgr.Directory().RestoreApp(launchAppHex); err != nil {
-		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
 	// 授权保存与传输绑定在同一关闭锁内完成：传输已关闭不保存，已保存
 	// 必已绑定，不留下游离授权；失败时归还令牌供重试。
@@ -989,8 +1009,30 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 		}
 		loginBins = map[string][]byte{"loginEnvelope": envBytes, "loginSignature": sigBytes}
 	}
-	if err := d.saveConnectAuth(ctx, savedAuth); err != nil {
+	d.sandboxMu.Lock()
+	if cerr := d.checkURLLoginAllowedLocked(launchAppHex); cerr != nil {
+		d.sandboxMu.Unlock()
+		return nil, nil, errDetail(kmapi.ErrBadRequest, cerr.Error())
+	}
+	saveErr := d.saveConnectAuth(ctx, savedAuth)
+	d.sandboxMu.Unlock()
+	if saveErr != nil {
 		return nil, nil, errDetail(kmapi.ErrInternal, "保存授权失败")
+	}
+	if publication != nil {
+		verifiedURL := rec.URL
+		if verifiedURL == "" {
+			for _, entry := range publication.URLs {
+				if _, entryOrigin, oerr := connect.CanonicalEntryURL(entry.Address); oerr == nil && entryOrigin == canonical {
+					verifiedURL = entry.Address
+					break
+				}
+			}
+		}
+		if rerr := d.recordLaunchSuccess(info.BsvNetwork, walletPub, launchAppHex, publication.AppVersion, "url", display, verifiedURL, "", nil, ""); rerr != nil {
+			_ = d.connectMgr.AuthStore().RevokeByID(authorizationID)
+			return nil, nil, errDetail(kmapi.ErrInternal, "启动记录持久化失败")
+		}
 	}
 	appKey := launchAppHex
 	_, _ = d.connectMgr.History().Append(connect.HistoryEvent{
@@ -1085,14 +1127,13 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 		if connect.ApplicationKey(loginAppHex) == "" {
 			return nil, nil, errDetail(kmapi.ErrOriginRejected, "verified App identity required")
 		}
-		if a.DeploymentID != "" {
-			r, ok := d.deployments.Identity(a.Origin)
-			if !ok || r.DeploymentID != a.DeploymentID || r.AppPublicKeyHex != loginAppHex || r.Generation != a.DeploymentGeneration {
-				return nil, nil, errDetail(kmapi.ErrOriginRejected, "deployment no longer active")
+		if a.SandboxInstanceID != "" {
+			if inst, ok := d.sandboxInstanceByID(a.SandboxInstanceID); !ok || inst.appHex != loginAppHex {
+				return nil, nil, errDetail(kmapi.ErrOriginRejected, "sandbox instance no longer active")
 			}
 		}
 		// 认领复核：已验证发布的公钥必须与审批保存的身份一致。
-		verifiedAppHex, _, display, materialErr := d.verifiedConnectSource(a.Params, a.Origin)
+		verifiedAppHex, _, display, publication, materialErr := d.verifiedConnectSource(a.Params, a.Origin, a.SandboxInstanceID)
 		if materialErr != nil {
 			return nil, nil, errDetail(kmapi.ErrOriginRejected, "应用资料验证失败")
 		}
@@ -1106,14 +1147,14 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 				return nil, nil, errDetail(kmapi.ErrInternal, "保存应用资料失败")
 			}
 		}
-		if err := d.connectMgr.Directory().RestoreApp(loginAppHex); err != nil {
-			return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
+		if publication != nil && d.connectMgr.LaunchHistory().FloorViolated(info.BsvNetwork, walletPub, loginAppHex, publication.AppVersion) {
+			return nil, nil, errDetail(kmapi.ErrOriginRejected, "app_version_downgrade: 应用版本低于本地最低版本")
 		}
 		savedLoginAuth := connect.Auth{
 			AuthorizationID: authorizationID,
 			Origin:          a.Origin, Network: info.BsvNetwork, WalletPublicKey: walletPub,
 			Generation:      d.connectMgr.Generation(),
-			AppPublicKeyHex: loginAppHex, DeploymentID: a.DeploymentID, DeploymentGeneration: a.DeploymentGeneration,
+			AppPublicKeyHex: loginAppHex, SandboxInstanceID: a.SandboxInstanceID,
 		}
 		// 授权保存与传输绑定在同一关闭锁内完成：传输已关闭不保存，已保存
 		// 必已绑定，不留下游离授权。
@@ -1129,8 +1170,34 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 			}
 			loginBins = map[string][]byte{"loginEnvelope": envBytes, "loginSignature": sigBytes}
 		}
-		if err := d.saveConnectAuth(ctx, savedLoginAuth); err != nil {
+		if a.SandboxInstanceID == "" {
+			d.sandboxMu.Lock()
+			if cerr := d.checkURLLoginAllowedLocked(loginAppHex); cerr != nil {
+				d.sandboxMu.Unlock()
+				return nil, nil, errDetail(kmapi.ErrBadRequest, cerr.Error())
+			}
+			saveErr := d.saveConnectAuth(ctx, savedLoginAuth)
+			d.sandboxMu.Unlock()
+			if saveErr != nil {
+				return nil, nil, errDetail(kmapi.ErrInternal, "保存授权失败")
+			}
+		} else if err := d.saveConnectAuth(ctx, savedLoginAuth); err != nil {
 			return nil, nil, errDetail(kmapi.ErrInternal, "保存授权失败")
+		}
+		// Files 启动成功由 Sandbox Runtime（connect.files.finish）在入口求值完成后
+		// 唯一提交；Files 登录只做授权，不单独写启动记录/版本下限。
+		if a.SandboxInstanceID == "" && publication != nil {
+			verifiedURL := ""
+			for _, entry := range publication.URLs {
+				if _, entryOrigin, oerr := connect.CanonicalEntryURL(entry.Address); oerr == nil && entryOrigin == a.Origin {
+					verifiedURL = entry.Address
+					break
+				}
+			}
+			if rerr := d.recordLaunchSuccess(info.BsvNetwork, walletPub, loginAppHex, publication.AppVersion, "url", display, verifiedURL, "", nil, ""); rerr != nil {
+				_ = d.connectMgr.AuthStore().RevokeByID(authorizationID)
+				return nil, nil, errDetail(kmapi.ErrInternal, "启动记录持久化失败")
+			}
 		}
 		// appPublicKeyHex 是给 CLI Web 宿主维护本地视图状态的内部字段，
 		// 宿主在把公开回执发给 App 前移除。

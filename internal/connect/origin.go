@@ -26,3 +26,8 @@ func ParseEntryOrigin(raw string) (string, error) {
 func OriginKey(canonical string) string {
 	return connectorigin.OriginKey(canonical)
 }
+
+// CanonicalEntryURL 保留完整路径、查询和片段，来源仅作传输边界。
+func CanonicalEntryURL(raw string) (string, string, error) {
+	return connectorigin.CanonicalEntryURL(raw)
+}

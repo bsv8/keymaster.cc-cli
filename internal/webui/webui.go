@@ -43,6 +43,10 @@ func Handler() http.Handler {
 				r.URL.Path = "/"
 			}
 		}
+		if r.URL.Path == "/sandbox-carrier.html" {
+			w.Header().Set("Content-Security-Policy", "frame-src 'none'")
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		fileServer.ServeHTTP(w, r)
 	})
 }

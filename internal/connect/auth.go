@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -13,8 +14,7 @@ import (
 // origin 仅绑定实际传输来源；Generation 绑定签发时的后台运行代际。
 // AppPublicKeyHex 必填，由 URL 验签或有效部署登记产生。
 type Auth struct {
-	DeploymentGeneration string `json:"deploymentGeneration,omitempty"`
-	DeploymentID         string `json:"deploymentId,omitempty"`
+	SandboxInstanceID    string `json:"sandboxInstanceId,omitempty"`
 	AuthorizationID      string `json:"authorizationId"`
 	Origin               string `json:"origin"`
 	Network              string `json:"network"`
@@ -87,12 +87,17 @@ func validateAuth(a Auth) error {
 	if ApplicationKey(a.AppPublicKeyHex) == "" {
 		return fmt.Errorf("verified App public key required")
 	}
-	origin, err := CanonicalOrigin(a.Origin)
-	if err != nil || origin != a.Origin || a.AuthorizationID == "" || a.Generation == "" || a.CreatedAt <= 0 || (a.Network != "test" && a.Network != "main") || ApplicationKey(a.WalletPublicKey) == "" {
+	if a.SandboxInstanceID == "" {
+		origin, err := CanonicalOrigin(a.Origin)
+		if err != nil || origin != a.Origin {
+			return fmt.Errorf("invalid authorization snapshot")
+		}
+	}
+	if a.AuthorizationID == "" || a.Generation == "" || a.CreatedAt <= 0 || (a.Network != "test" && a.Network != "main") || ApplicationKey(a.WalletPublicKey) == "" {
 		return fmt.Errorf("invalid authorization snapshot")
 	}
-	if (a.DeploymentID == "") != (a.DeploymentGeneration == "") {
-		return fmt.Errorf("invalid deployment authorization snapshot")
+	if a.SandboxInstanceID != "" && a.Origin != "keymaster-app:"+strings.ToLower(a.AppPublicKeyHex) {
+		return fmt.Errorf("invalid sandbox authorization snapshot")
 	}
 	return nil
 }

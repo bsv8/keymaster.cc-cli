@@ -16,9 +16,8 @@ import (
 // 决定或认领），落盘成功后 Publish 转为 pending。避免“先可见后落盘”窗口内
 // 的决定/执行与迟到回写互相覆盖。
 type Approval struct {
-	DeploymentGeneration string         `json:"deploymentGeneration,omitempty"`
 	AppPublicKeyHex      string         `json:"appPublicKeyHex"`
-	DeploymentID         string         `json:"deploymentId,omitempty"`
+	SandboxInstanceID    string         `json:"sandboxInstanceId,omitempty"`
 	ID                   string         `json:"id"`
 	Method               string         `json:"method"`
 	Params               map[string]any `json:"params"`
@@ -106,10 +105,7 @@ func (q *Queue) CreateFull(authID, transportReqID, method string, params map[str
 		a.AppPublicKeyHex = identity[0]
 	}
 	if len(identity) > 1 {
-		a.DeploymentID = identity[1]
-	}
-	if len(identity) > 2 {
-		a.DeploymentGeneration = identity[2]
+		a.SandboxInstanceID = identity[1]
 	}
 	q.items[id] = a
 	cp := *a
@@ -136,10 +132,7 @@ func (q *Queue) CreateStagedFull(authID, transportReqID, method string, params m
 		a.AppPublicKeyHex = identity[0]
 	}
 	if len(identity) > 1 {
-		a.DeploymentID = identity[1]
-	}
-	if len(identity) > 2 {
-		a.DeploymentGeneration = identity[2]
+		a.SandboxInstanceID = identity[1]
 	}
 	q.items[id] = a
 	cp := *a
