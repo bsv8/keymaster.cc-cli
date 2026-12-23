@@ -211,6 +211,10 @@ func validateBusinessParams(method string, params map[string]any) (map[string]an
 		if err := validatePaymentRequestParams(cp); err != nil {
 			return nil, errDetail(kmapi.ErrBadRequest, err.Error())
 		}
+	case "msfile.import":
+		if err := checkMsFileImportParams(cp); err != nil {
+			return nil, errDetail(kmapi.ErrBadRequest, err.Error())
+		}
 	}
 	return cp, nil
 }
@@ -269,6 +273,14 @@ func checkCipherEncryptParams(p map[string]any) error {
 }
 
 func checkCipherDecryptParams(p map[string]any) error {
+	return nil
+}
+
+func checkMsFileImportParams(p map[string]any) error {
+	fileName, _ := p["fileName"].(string)
+	if strings.TrimSpace(fileName) == "" {
+		return errBad("fileName 必填")
+	}
 	return nil
 }
 

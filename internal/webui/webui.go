@@ -38,13 +38,17 @@ func Handler() http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		if r.URL.Path == "/sandbox-carrier" {
+			r.URL.Path = "/sandbox-carrier.html"
+		}
 		if r.URL.Path != "/" && r.URL.Path != "/index.html" {
 			if _, err := fs.Stat(sub, stripLeadingSlash(r.URL.Path)); err != nil {
 				r.URL.Path = "/"
 			}
 		}
 		if r.URL.Path == "/sandbox-carrier.html" {
-			w.Header().Set("Content-Security-Policy", "frame-src 'none'")
+			w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 			w.Header().Set("Cache-Control", "no-cache")
 		}
 		fileServer.ServeHTTP(w, r)

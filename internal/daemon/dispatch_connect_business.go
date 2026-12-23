@@ -2,11 +2,17 @@ package daemon
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
+	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/KeymasterConnect/go"
+	"github.com/bsv8/keymaster.cc-bitfs/output"
+	"github.com/bsv8/keymaster.cc-bitfs/store"
 	domainintent "github.com/bsv8/keymaster.cc-cli/connectenvelope"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 )
@@ -161,6 +167,104 @@ func (d *Daemon) execCipherApproved(ctx context.Context, a connect.Approval) (an
 	return d.execConnectCipher(appCtx, auth, a.Method, a.Params, a.ReqBinaries, a.Origin)
 }
 
+// execMsFileImportApproved 执行已批准的文件导入：复核原授权后入仓。
+func (d *Daemon) execMsFileImportApproved(ctx context.Context, a connect.Approval) (any, map[string][]byte, *kmapi.ErrorDetail) {
+	auth, perr := d.validateConnectAuth(a.AuthorizationID, a.Origin)
+	if perr != nil {
+		return nil, nil, perr
+	}
+	if auth.Origin != a.Origin {
+		return nil, nil, errDetail(kmapi.ErrBadRequest, "来源与原授权不一致")
+	}
+	if _, rerr := d.recheckAuthLive(a.AuthorizationID); rerr != nil {
+		return nil, nil, rerr
+	}
+	return d.execMsFileImport(ctx, auth, a.Params, a.ReqBinaries)
+}
+
+// execMsFileImport 将已批准导入的内容按种子分块暂存并经 output assembler 完成装配，
+// 入默认下载根（与下载完成同一路径）；重复导入同一内容明确拒绝。
+func (d *Daemon) execMsFileImport(ctx context.Context, auth connect.Auth, params map[string]any, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+	fileName, _ := params["fileName"].(string)
+	if fileName == "" {
+		return nil, nil, errDetail(kmapi.ErrBadRequest, "fileName 不能为空")
+	}
+	content, ok := attachments["content"]
+	if !ok && len(attachments) == 1 {
+		// 导入参数只有一个二进制内容附件，键名不可靠时取唯一附件（与 cipher 路径一致）。
+		for _, v := range attachments {
+			content, ok = v, true
+		}
+	}
+	if !ok {
+		keys := make([]string, 0, len(attachments))
+		for k := range attachments {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		return nil, nil, errDetail(kmapi.ErrBadRequest, "附件缺失: keys="+strings.Join(keys, ","))
+	}
+	if len(content) == 0 {
+		return nil, nil, errDetail(kmapi.ErrBadRequest, "不支持空内容导入")
+	}
+	info, _, err := d.store.Snapshot()
+	if err != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
+	}
+	var rootPath string
+	for _, r := range info.Roots {
+		if r.ID == info.DefaultDownloadRootID {
+			rootPath = r.Path
+			break
+		}
+	}
+	if rootPath == "" {
+		return nil, nil, errDetail(kmapi.ErrInternal, "没有默认下载根，请先配置")
+	}
+	// 种子算法与应用单资源引用一致：256 KiB 分块 SHA-256 拼接后取摘要。
+	const blockSize = 256 * 1024
+	var seed []byte
+	var blockHashes []string
+	for off := 0; off < len(content); off += blockSize {
+		end := min(off+blockSize, len(content))
+		digest := sha256.Sum256(content[off:end])
+		seed = append(seed, digest[:]...)
+		blockHashes = append(blockHashes, hex.EncodeToString(digest[:]))
+	}
+	seedHashSum := sha256.Sum256(seed)
+	seedHashHex := hex.EncodeToString(seedHashSum[:])
+	clientRoot := filepath.Join(d.layout.DownloadDir, seedHashHex)
+	workStore, err := store.Open(clientRoot)
+	if err != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
+	}
+	assembler, err := output.New(workStore, rootPath)
+	if err != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
+	}
+	final, ferr := assembler.Final()
+	if ferr != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, ferr.Error())
+	}
+	if final != nil {
+		// 重复内容：以 STATE_CONFLICT 结构化分类上行，由 CLI Web 映射为公开的 msfile_already_exists。
+		return nil, nil, errDetail(kmapi.ErrStateConflict, "文件已存在：相同内容已入仓")
+	}
+	if err := workStore.SaveExact(output.SeedStagingPath, seed); err != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
+	}
+	for i, h := range blockHashes {
+		block := content[i*blockSize : min((i+1)*blockSize, len(content))]
+		if err := workStore.SaveExact("staging/"+h, block); err != nil {
+			return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
+		}
+	}
+	if _, err := assembler.Complete(ctx, seedHashHex, fileName); err != nil {
+		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
+	}
+	return map[string]any{"seedHashHex": seedHashHex}, nil, nil
+}
+
 // execApprovedBusiness 为自动许可的直接执行入口：与审批认领走同一业务函数。
 // 调用方已完成授权、能力、参数与许可校验；此处不再建待办，直接执行业务。
 func (d *Daemon) execApprovedBusiness(ctx context.Context, auth connect.Auth, method string, snap map[string]any, attachments map[string][]byte, origin, requestID string) (any, map[string][]byte, *kmapi.ErrorDetail) {
@@ -191,6 +295,14 @@ func (d *Daemon) execApprovedBusiness(ctx context.Context, auth connect.Auth, me
 			ReqBinaries:     copyBinaries(attachments),
 		}
 		return d.execCipherApproved(withAuto(ctx), tmp)
+	case "msfile.import":
+		tmp := connect.Approval{
+			ID: "auto-" + requestID, TransportRequestID: requestID,
+			Method: method, Params: snap, Origin: origin,
+			AuthorizationID: auth.AuthorizationID,
+			ReqBinaries:     copyBinaries(attachments),
+		}
+		return d.execMsFileImportApproved(withAuto(ctx), tmp)
 	default:
 		return nil, nil, errDetail(kmapi.ErrInternal, "未实现")
 	}

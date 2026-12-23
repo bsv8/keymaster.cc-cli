@@ -217,7 +217,7 @@ export function attachSandboxPort(handle, port) {
   const app = launchedApps.get(handle);
   if (!app || !port) return;
   const holder = app.holder;
-  if (holder.port === port) return;
+  if (holder.port) return; // 每个实例只接受首次合法业务端口交接，后续端口一律忽略。
   holder.port = port;
   const handler = async (ev) => {
     const data = ev.data || {};
@@ -285,6 +285,7 @@ export function teardownLaunchedApp(handle, { notify = true } = {}) {
     if (app.holder.port && app.holder.portHandler) {
       try { app.holder.port.removeEventListener('message', app.holder.portHandler); } catch { /* ignore */ }
     }
+    app.holder.port?.close();
     app.holder.port = null;
     app.holder.portHandler = null;
   }
@@ -519,6 +520,13 @@ function sdkError(method, perr) {
       default: return { code: 'internal_error', message };
     }
   }
+  if (method === 'msfile.import') {
+    switch (code) {
+      case 'STATE_CONFLICT': return { code: 'msfile_already_exists', message };
+      case 'BAD_REQUEST': return { code: 'invalid_request', message };
+      default: return { code: 'internal_error', message };
+    }
+  }
   if (method === 'payment.pay' || method === 'payment.status') {
     switch (code) {
       case 'BAD_REQUEST': return { code: 'invalid_request', message };
@@ -628,6 +636,8 @@ async function handleRequest(req, recv) {
       takeBinary(params, 'nonce', 'nonce');
       takeBinary(params, 'cipherbytes', 'cipherbytes');
     } else if (method === 'intent.sign') {
+      takeBinary(params, 'content', 'content');
+    } else if (method === 'msfile.import') {
       takeBinary(params, 'content', 'content');
     }
 

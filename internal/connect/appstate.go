@@ -13,7 +13,7 @@ import (
 )
 
 // APPROVAL_METHODS 为需要用户逐次确认的五类操作，与 keymaster.cc applicationPermissions 一致。
-var ApprovalMethods = []string{"identity.get", "intent.sign", "cipher.encrypt", "cipher.decrypt", "payment.pay"}
+var ApprovalMethods = []string{"identity.get", "intent.sign", "cipher.encrypt", "cipher.decrypt", "payment.pay", "msfile.import"}
 
 // copyStrings 返回非 nil 副本，确保 JSON 将空集合编码为 [] 而不是 null。
 func copyStrings(in []string) []string {

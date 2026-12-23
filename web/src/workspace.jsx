@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { getClient, getInstanceId } from './client.js';
 import { watchTopics } from './subscribe.js';
 import { issueLaunchToken, registerLaunchedApp, registerSandboxApp, attachSandboxPort, setSandboxInstanceHandler, teardownLaunchedApp, launchedAppState } from './connect.js';
-import { sandboxLoaderDocument, sandboxCarrierInitMessage } from 'keymaster-connect/sandbox';
+import { sandboxLoaderDocument, sandboxCarrierInitMessage } from 'keymaster-sandbox';
 import { seedOfBytes } from 'app-manifest-protocol';
 
 export const ApplicationWorkspace = createContext(null);
@@ -46,6 +46,7 @@ export function useWorkspace({ status, info, conn }) {
     try { view.port?.close(); } catch { /* 端口已关 */ }
     if (import.meta.env.DEV) console.debug("[workspace] application closed", { origin: id, mode: view.mode });
     if (view.loaderListener) window.removeEventListener('message', view.loaderListener);
+    if (view.navigationListener) window.removeEventListener('message', view.navigationListener);
     if (view.handle) teardownLaunchedApp(view.handle);
     if (view.sandboxInstanceId) { getClient().then(c => c.call(undefined, 'connect.files.abort', { instanceId: view.sandboxInstanceId })).catch(() => {}); }
     view.frame?.remove();
@@ -230,6 +231,14 @@ export function useWorkspace({ status, info, conn }) {
       const cfg = { token: prepared.token, generation: prepared.instanceId, entrySeedHashHex: prepared.entrySeedHashHex, expected: prepared.resources };
       source.postMessage(sandboxCarrierInitMessage(prepared.instanceId, cfg, sandboxLoaderDocument(cfg)), window.location.origin);
     };
+    // 引导监听在交接后移除。导航失效通知与视图同寿命，不接受端口重绑。
+    view.navigationListener = event => {
+      const data = event.data;
+      if (event.source === source && event.origin === window.location.origin &&
+          data?.type === 'sandbox-navigation-blocked' && data.instanceId === prepared.instanceId &&
+          data.generation === prepared.instanceId && registry.current.get(id) === view) close(id);
+    };
+    window.addEventListener('message', view.navigationListener);
     const done = (async () => {
       await new Promise((resolveList, rejectList) => {
         view.rejectList = rejectList;
@@ -239,15 +248,15 @@ export function useWorkspace({ status, info, conn }) {
         const onMessage = async (event) => {
           if (event.source !== source) return;
           const data = event.data || {};
-          if (data.type === 'sandbox-carrier-ready') { sendCarrierInit(); return; }
-          if (data.type === 'sandbox-error') {
+          if (data.type === 'sandbox-carrier-ready' && event.origin === window.location.origin) { sendCarrierInit(); return; }
+          if (data.type === 'sandbox-error' && data.instanceId === prepared.instanceId && event.origin === window.location.origin) {
             clearTimeout(timer);
             if (view.listTimer === timer) view.listTimer = null;
             window.removeEventListener('message', onMessage);
             rejectList(new Error(`沙箱装配失败：${data.message || ''}`));
             return;
           }
-          if (data.type === 'sandbox-business-port' && data.instanceId === prepared.instanceId) {
+          if (data.type === 'sandbox-business-port' && data.instanceId === prepared.instanceId && data.generation === prepared.instanceId && event.origin === window.location.origin) {
             const port = event.ports?.[0];
             if (port) {
               attachSandboxPort(view.handle, port);
@@ -257,7 +266,7 @@ export function useWorkspace({ status, info, conn }) {
             }
             return;
           }
-          if (data.type !== 'sandbox-listening' || data.generation !== prepared.instanceId) return;
+          if (data.type !== 'sandbox-listening' || data.instanceId !== prepared.instanceId || data.generation !== prepared.instanceId || event.origin !== window.location.origin) return;
           if (listeningHandled) return;
           listeningHandled = true;
           clearTimeout(timer);

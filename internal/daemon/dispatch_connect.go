@@ -42,7 +42,7 @@ func connectRequirement(method string) (requirement string, ok bool) {
 		return "", true
 	case method == "channel.publish" || method == "channel.subscription_set":
 		return "", true
-	case method == "msfile.stat" || method == "msfile.seed.read" || method == "msfile.block.read":
+	case method == "msfile.stat" || method == "msfile.seed.read" || method == "msfile.block.read" || method == "msfile.import":
 		return "", true
 	default:
 		return "", false
@@ -1090,6 +1090,8 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 		return d.execIntentSign(ctx, a)
 	case a.Method == "cipher.encrypt" || a.Method == "cipher.decrypt":
 		return d.execCipherApproved(ctx, a)
+	case a.Method == "msfile.import":
+		return d.execMsFileImportApproved(ctx, a)
 	case a.Method == "connect.login":
 		if !d.isInitialized() {
 			return nil, nil, errDetail(kmapi.ErrNotInitialized, "尚未初始化")

@@ -425,6 +425,15 @@ func (d *Daemon) abortSandboxInstance(instanceID string) {
 
 // verifiedConnectSource 只信任沙箱实例登记或有效 URL 发布记录，绝不采用页面自报身份。
 // sandboxInstanceID 非空时身份只来自该实例（origin 须为实例逻辑受众）。
+// sandboxDisplay 由已验应用单构造展示资料（图标为内嵌数据 URI，与启动记录视图一致）。
+func sandboxDisplay(m *appmanifest.Manifest) apppublication.AppDisplay {
+	icon := ""
+	if len(m.Icon.Data) > 0 {
+		icon = "data:" + m.Icon.MediaType + ";base64," + base64.StdEncoding.EncodeToString(m.Icon.Data)
+	}
+	return apppublication.AppDisplay{Name: m.Name, Description: m.Description, Icon: icon}
+}
+
 func (d *Daemon) verifiedConnectSource(params map[string]any, origin string, sandboxInstanceID string) (string, string, apppublication.AppDisplay, *apppublication.Publication, error) {
 	if sandboxInstanceID != "" {
 		inst, ok := d.sandboxInstanceByID(sandboxInstanceID)
@@ -434,7 +443,7 @@ func (d *Daemon) verifiedConnectSource(params map[string]any, origin string, san
 		if origin != inst.aud {
 			return "", "", apppublication.AppDisplay{}, nil, fmt.Errorf("sandbox audience mismatch")
 		}
-		return inst.appHex, inst.id, apppublication.AppDisplay{Name: inst.m.Name, Description: inst.m.Description, Icon: ""}, nil, nil
+		return inst.appHex, inst.id, sandboxDisplay(inst.m), nil, nil
 	}
 	pub, present, err := connect.VerifiedPublication(params, origin)
 	if err != nil {
@@ -632,7 +641,7 @@ func (d *Daemon) opConnectFilesFinish(ctx context.Context, p kmapi.ConnectFilesF
 	if d.connectMgr.LaunchHistory().FloorViolated(network, walletPub, inst.appHex, inst.m.AppVersion) {
 		return nil, errDetail(kmapi.ErrOriginRejected, "app_version_downgrade: 应用版本低于本地最低版本")
 	}
-	display := apppublication.AppDisplay{Name: inst.m.Name, Description: inst.m.Description, Icon: ""}
+	display := sandboxDisplay(inst.m)
 	if err := d.recordLaunchSuccess(network, walletPub, inst.appHex, inst.m.AppVersion, "files", display, "", inst.seed, inst.raw, inst.id); err != nil {
 		return nil, errDetail(kmapi.ErrInternal, "启动记录持久化失败")
 	}
