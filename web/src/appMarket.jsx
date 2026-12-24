@@ -58,7 +58,7 @@ export function MarketPage({ navigate }) {
     <section className="card" aria-label="按应用单打开">
       <h2>按应用单打开</h2>
       <div className="row">
-        <label>已签名应用单文件（app.cbor）<input type="file" accept=".cbor,application/cbor" data-testid="apps-manifest-file" aria-label="已签名应用单文件（app.cbor）" onChange={event => { const file = event.currentTarget.files?.[0]; if (file) void file.arrayBuffer().then(buffer => workspace.requestLaunch({ kind: 'files', manifestBytes: new Uint8Array(buffer), title: '沙箱应用' }).catch(() => {})); event.currentTarget.value = ''; }} /></label>
+        <label>已签名应用单文件（app.kapp）<input type="file" accept=".kapp,application/cbor" data-testid="apps-manifest-file" aria-label="已签名应用单文件（app.kapp）" onChange={event => { const file = event.currentTarget.files?.[0]; if (file) void file.arrayBuffer().then(buffer => workspace.requestLaunch({ kind: 'files', manifestBytes: new Uint8Array(buffer), title: '沙箱应用' }).catch(() => {})); event.currentTarget.value = ''; }} /></label>
       </div>
       <form onSubmit={event => { event.preventDefault(); const value = seedInput.trim().toLowerCase(); if (/^[0-9a-f]{64}$/.test(value)) workspace.requestLaunch({ kind: 'files', manifestSeedHashHex: value, title: '沙箱应用' }).catch(() => {}); }}>
         <label>应用单 Seed Hash<input type="text" data-testid="apps-seed-input" aria-label="应用单 Seed Hash" placeholder="64 hex" value={seedInput} onChange={event => setSeedInput(event.currentTarget.value)} /></label>

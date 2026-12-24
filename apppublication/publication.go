@@ -34,30 +34,19 @@ var (
 	seedHashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-type AppFileEntry struct {
-	Path        string `json:"path"`
-	MIME        string `json:"mime"`
-	Size        int64  `json:"size"`
-	SeedHashHex string `json:"seedhashhex"`
-}
 type URLChannel struct {
 	Address string `json:"address"`
 	Icon    string `json:"icon"`
 }
-type FilesChannel struct {
-	EntrySeedhashhex string         `json:"entrySeedhashhex"`
-	Icon             string         `json:"icon"`
-	Files            []AppFileEntry `json:"files"`
-}
 type Publication struct {
-	AppVersion      string        `json:"appVersion"`
-	Version         int           `json:"version"`
-	Kind            string        `json:"kind"`
-	AppPublicKeyHex string        `json:"appPublicKeyHex"`
-	Name            string        `json:"name"`
-	Description     string        `json:"description"`
-	URLs            []URLChannel  `json:"urls,omitempty"`
-	Files           *FilesChannel `json:"files,omitempty"`
+	AppVersion       string       `json:"appVersion"`
+	Version          int          `json:"version"`
+	Kind             string       `json:"kind"`
+	AppPublicKeyHex  string       `json:"appPublicKeyHex"`
+	EntrySeedHashHex string       `json:"entrySeedHashHex"`
+	Name             string       `json:"name"`
+	Description      string       `json:"description"`
+	URLs             []URLChannel `json:"urls,omitempty"`
 }
 type PublicationProof struct {
 	Publication  *Publication `json:"publication"`
@@ -68,15 +57,6 @@ func (p *Publication) Display() AppDisplay {
 	icon := ""
 	if len(p.URLs) > 0 {
 		icon = p.URLs[0].Icon
-	} else if p.Files != nil {
-		icon = p.Files.Icon
-	}
-	return AppDisplay{Name: p.Name, Description: p.Description, Icon: icon}
-}
-func (p *Publication) FilesDisplay() AppDisplay {
-	icon := ""
-	if p.Files != nil {
-		icon = p.Files.Icon
 	}
 	return AppDisplay{Name: p.Name, Description: p.Description, Icon: icon}
 }
@@ -287,7 +267,7 @@ func parsePublication(value any) (*Publication, error) {
 		// URL 证明只签署 URL 渠道；Files 身份只来自已验证应用单。
 		return nil, fmt.Errorf("publication kind invalid: url proof only")
 	}
-	keys := []string{"version", "appVersion", "kind", "appPublicKeyHex", "name", "description", "urls"}
+	keys := []string{"version", "appVersion", "kind", "appPublicKeyHex", "entrySeedHashHex", "name", "description", "urls"}
 	if _, e := exact(m, keys...); e != nil {
 		return nil, e
 	}
@@ -307,6 +287,9 @@ func parsePublication(value any) (*Publication, error) {
 	}
 	if _, e = ValidateAppPubKey(p.AppPublicKeyHex); e != nil {
 		return nil, e
+	}
+	if !seedHashPattern.MatchString(p.EntrySeedHashHex) {
+		return nil, fmt.Errorf("entrySeedHashHex invalid")
 	}
 	if _, e = ParseDisplay(map[string]any{"name": p.Name, "description": p.Description, "icon": "valid"}); e != nil {
 		return nil, e
@@ -540,13 +523,10 @@ func VerifyEntryBytes(b []byte) (*Publication, []byte, []byte, string, error) {
 	if e != nil {
 		return nil, nil, nil, "", e
 	}
-	if p.Files == nil {
-		return nil, nil, nil, "", fmt.Errorf("Files channel required")
-	}
 	a := append(append([]byte{}, b[:rec.start]...), b[rec.end:]...)
-	_, hash := MasterSeedOfBytes(a)
-	if hash != p.Files.EntrySeedhashhex {
-		return nil, nil, nil, "", fmt.Errorf("entry seed mismatch")
+	_, hashA := MasterSeedOfBytes(a)
+	if hashA != p.EntrySeedHashHex {
+		return nil, nil, nil, "", fmt.Errorf("entry seed hash mismatch")
 	}
 	seed, hash := MasterSeedOfBytes(b)
 	return p, a, seed, hash, nil
