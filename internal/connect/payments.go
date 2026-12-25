@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -127,6 +128,38 @@ func NewPaymentStore(pluginDir string) *PaymentStore {
 	return &PaymentStore{path: filepath.Join(pluginDir, "payments.json"), byKey: map[string]PaymentRecord{}}
 }
 
+// DeleteByApp 删除该 App 在当前钱包/网络下的全部付款记录（含已签名与
+// 结果未知记录）。迟到条件写因记录不存在或 PaymentID 不符被拒（见
+// PutIfUnchanged），新请求经 Claim 以新 PaymentID 重新创建。
+// 返回删除条数。系统资金处理不读本存储，链上交易与 UTXO 不受影响。
+func (s *PaymentStore) DeleteByApp(network, ownerPublicKeyHex, appPublicKeyHex string) (int, error) {
+	s.mu.Lock()
+	var deleted []PaymentRecord
+	for key, r := range s.byKey {
+		if r.Network == network && strings.EqualFold(r.OwnerPublicKeyHex, ownerPublicKeyHex) && strings.EqualFold(r.AppPublicKeyHex, appPublicKeyHex) {
+			deleted = append(deleted, r)
+			delete(s.byKey, key)
+		}
+	}
+	if len(deleted) == 0 {
+		s.mu.Unlock()
+		return 0, nil
+	}
+	if err := s.saveLocked(); err != nil {
+		// 回滚内存，等待用户重新点击删除重试。
+		for _, r := range deleted {
+			s.byKey[r.Key] = r
+		}
+		s.mu.Unlock()
+		return 0, err
+	}
+	s.mu.Unlock()
+	for _, r := range deleted {
+		s.notify(r, true)
+	}
+	return len(deleted), nil
+}
+
 func (s *PaymentStore) Load() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -176,34 +209,6 @@ func (s *PaymentStore) Get(key string) (PaymentRecord, bool) {
 	defer s.mu.Unlock()
 	r, ok := s.byKey[key]
 	return r, ok
-}
-
-func (s *PaymentStore) Put(r PaymentRecord) error {
-	s.mu.Lock()
-	if r.Key == "" {
-		s.mu.Unlock()
-		return fmt.Errorf("缺少 payment key")
-	}
-	now := time.Now().UnixMilli()
-	if r.CreatedAt == 0 {
-		r.CreatedAt = now
-	}
-	r.UpdatedAt = now
-	prev, hadPrev := s.byKey[r.Key]
-	s.byKey[r.Key] = r
-	if err := s.saveLocked(); err != nil {
-		// 落盘失败回滚内存，保持内存与磁盘一致。
-		if hadPrev {
-			s.byKey[r.Key] = prev
-		} else {
-			delete(s.byKey, r.Key)
-		}
-		s.mu.Unlock()
-		return err
-	}
-	s.mu.Unlock()
-	s.notify(r, false)
-	return nil
 }
 
 // Delete 删除占位记录（冻结更新落盘失败等 synchronous 失败路径），以便重试可重新占位。

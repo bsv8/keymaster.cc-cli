@@ -11,7 +11,6 @@ import (
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/KeymasterConnect/go"
-	"github.com/bsv8/keymaster.cc-cli/apppublication"
 	domainintent "github.com/bsv8/keymaster.cc-cli/connectenvelope"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
 )
@@ -425,7 +424,7 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 			}
 			return res, binaries, nil
 		}
-		claimed, ok := d.connectMgr.Queue().ClaimExecution(a.ID)
+		claimed, payment, held, ok := d.claimApprovalExecution(a.ID)
 		if !ok {
 			// 竞争失败后必须重新读取终态：可能是另一个轮询已完成，也可能仍在执行。
 			if res, binaries, code, msg, ok := d.connectMgr.Queue().CompletedResult(a.ID); ok {
@@ -436,7 +435,19 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 			}
 			return nil, nil, errDetail(kmapi.ErrStateConflict, "审批正在执行")
 		}
-		res, binaries, perr := d.execConnectMethod(ctx, claimed)
+		var res any
+		var binaries map[string][]byte
+		var perr *kmapi.ErrorDetail
+		if claimed.Method == "payment.pay" {
+			res, binaries, perr = d.execPaymentApproved(ctx, claimed, payment, held)
+		} else {
+			res, binaries, perr = d.execConnectMethod(ctx, claimed)
+		}
+		d.appDeleteMu.Lock()
+		defer d.appDeleteMu.Unlock()
+		if _, live := d.connectMgr.Queue().Get(a.ID); !live {
+			return nil, nil, errDetail(kmapi.ErrNotFound, "审批已失效")
+		}
 		if perr != nil {
 			// 失败也要缓存成明确终态，重复查询不能变成空成功；区分人工与自动、业务失败。
 			d.connectMgr.Queue().StoreError(a.ID, perr.Code, perr.Message)
@@ -810,30 +821,35 @@ func (d *Daemon) opConnectLaunchIssue(ctx context.Context, p kmapi.ConnectLaunch
 	if e := d.needUnlocked(); e != nil {
 		return nil, e
 	}
-	origin := strings.TrimSpace(p.Origin)
-	canonical, cerr := connect.CanonicalOrigin(origin)
-	if cerr != nil {
-		return nil, errDetail(kmapi.ErrBadRequest, "origin 必须为精确 HTTP(S) origin")
+	recordID := strings.TrimSpace(p.RecordID)
+	if recordID == "" {
+		return nil, errDetail(kmapi.ErrBadRequest, "recordId 必填")
 	}
-	info, _, err := d.store.Snapshot()
+	network, walletPub, err := d.currentWalletIdentity()
 	if err != nil {
 		return nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
-	d.mu.Lock()
-	walletPub := d.publicKey
-	d.mu.Unlock()
-	// 钱包主动启动即用户授权：由钱包已确认的目标 URL 推导 origin 并绑定，
-	// 签发一次性令牌；不抓取 HTML proof、不做签名信任根与能力预检。
-	if expected := stringOrEmpty(p.ExpectedAppPublicKeyHex); expected != "" && connect.ApplicationKey(expected) == "" {
-		return nil, errDetail(kmapi.ErrBadRequest, "invalid expected App public key")
+	// 查行与签发在同一临界区内，避免删除清空令牌后再按旧行签发。
+	d.appDeleteMu.Lock()
+	defer d.appDeleteMu.Unlock()
+	// 按可信 App 记录解析卡片目标：入口、来源与期望公钥全部来自后台行，
+	// 不接受页面自报的 URL/origin 作为钱包确认过的入口。
+	if err := d.ensureBuiltinApps(network, walletPub); err != nil {
+		return nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
-	if target := stringOrEmpty(p.URL); target != "" {
-		_, actualOrigin, e := connect.CanonicalEntryURL(target)
-		if e != nil || actualOrigin != canonical {
-			return nil, errDetail(kmapi.ErrBadRequest, "launch URL origin mismatch")
-		}
+	row, ok := d.connectMgr.LaunchHistory().GetByID(network, walletPub, recordID)
+	if !ok {
+		return nil, errDetail(kmapi.ErrNotFound, "应用记录不存在")
 	}
-	rec, err := d.connectMgr.LaunchStore().Issue(canonical, info.BsvNetwork, walletPub, d.connectMgr.Generation(), connect.LaunchTTL, stringOrEmpty(p.ExpectedAppPublicKeyHex), stringOrEmpty(p.URL))
+	entryURL := row.LaunchURL()
+	if entryURL == "" {
+		return nil, errDetail(kmapi.ErrBadRequest, "该应用无 URL 入口")
+	}
+	_, canonical, cerr := connect.CanonicalEntryURL(entryURL)
+	if cerr != nil {
+		return nil, errDetail(kmapi.ErrBadRequest, "应用入口地址非法")
+	}
+	rec, err := d.connectMgr.LaunchStore().Issue(canonical, network, walletPub, d.connectMgr.Generation(), connect.LaunchTTL, row.AppPublicKeyHex, entryURL, row.ID, row.BuiltinID)
 	if err != nil {
 		return nil, errDetail(kmapi.ErrInternal, "签发启动令牌失败")
 	}
@@ -875,6 +891,9 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 	}
 	var activitySession connect.ActivitySession
 	var activityOp connect.ActivityOperation
+	// 从消费到授权和建档都是本地操作。删除要么先使令牌失效，要么清掉已提交的结果。
+	d.appDeleteMu.Lock()
+	defer d.appDeleteMu.Unlock()
 	rec, ok := d.connectMgr.LaunchStore().Consume(strings.TrimSpace(token))
 	if !ok {
 		return nil, nil, errDetail(kmapi.ErrNotFound, "启动令牌无效或已使用")
@@ -971,18 +990,19 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 	if publication != nil && d.connectMgr.LaunchHistory().FloorViolated(info.BsvNetwork, walletPub, launchAppHex, publication.AppVersion) {
 		return nil, nil, errDetail(kmapi.ErrOriginRejected, "app_version_downgrade: 应用版本低于本地最低版本")
 	}
+	if d.connectMgr.LaunchHistory().IsDeleting(info.BsvNetwork, walletPub, launchAppHex) {
+		return nil, nil, errDetail(kmapi.ErrBadRequest, "应用正在删除")
+	}
+	// 内置首次绑定须精确入口命中签名列表（同源不认领）；未命中按普通记录处理。
+	builtinID := rec.BuiltinID
+	if builtinID != "" && !canonicalEntryEq(rec.URL, signedEntryForOrigin(publication, canonical)) {
+		builtinID = ""
+	}
 	savedAuth := connect.Auth{
 		AuthorizationID: authorizationID,
 		Origin:          canonical, Network: info.BsvNetwork, WalletPublicKey: walletPub,
 		Generation:      d.connectMgr.Generation(),
 		AppPublicKeyHex: launchAppHex,
-	}
-	// 建连结果只用于连接与使用记录，不写入发布资料。展示资料随使用记录
-	// 保存；被用户删除的 App 通过新连接恢复管理资格。
-	if display != (apppublication.AppDisplay{}) {
-		if err := d.connectMgr.Permissions().RememberDisplay(launchAppHex, display); err != nil {
-			return nil, nil, errDetail(kmapi.ErrInternal, "保存应用资料失败")
-		}
 	}
 	// 授权保存与传输绑定在同一关闭锁内完成：传输已关闭不保存，已保存
 	// 必已绑定，不留下游离授权；失败时归还令牌供重试。
@@ -1020,16 +1040,12 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 		return nil, nil, errDetail(kmapi.ErrInternal, "保存授权失败")
 	}
 	if publication != nil {
-		verifiedURL := rec.URL
+		// 已验证入口必须来自签名列表同源条目；不回退首项、不以未验证入口建档。
+		verifiedURL := signedEntryForOrigin(publication, canonical)
 		if verifiedURL == "" {
-			for _, entry := range publication.URLs {
-				if _, entryOrigin, oerr := connect.CanonicalEntryURL(entry.Address); oerr == nil && entryOrigin == canonical {
-					verifiedURL = entry.Address
-					break
-				}
-			}
+			return nil, nil, errDetail(kmapi.ErrOriginRejected, "签名入口与来源不匹配")
 		}
-		if rerr := d.recordLaunchSuccess(info.BsvNetwork, walletPub, launchAppHex, publication.AppVersion, "url", display, verifiedURL, "", nil, ""); rerr != nil {
+		if rerr := d.recordLaunchSuccess(info.BsvNetwork, walletPub, launchAppHex, publication.AppVersion, "url", display, verifiedURL, "", nil, "", builtinID); rerr != nil {
 			_ = d.connectMgr.AuthStore().RevokeByID(authorizationID)
 			return nil, nil, errDetail(kmapi.ErrInternal, "启动记录持久化失败")
 		}
@@ -1082,8 +1098,6 @@ func (d *Daemon) paramsMapOf(p kmapi.ConnectExecRequest) map[string]any {
 // 执行前再次复核原授权和生命周期；保存实际执行结果，区分人工/自动与业务失败。
 func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any, map[string][]byte, *kmapi.ErrorDetail) {
 	switch {
-	case a.Method == "payment.pay":
-		return d.execPaymentApproved(ctx, a)
 	case a.Method == "identity.get":
 		return d.execIdentityGet(ctx, a)
 	case a.Method == "intent.sign":
@@ -1142,15 +1156,11 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 		if verifiedAppHex != loginAppHex {
 			return nil, nil, errDetail(kmapi.ErrOriginRejected, "verified App identity differs from approval")
 		}
-		// 建连结果只用于连接与使用记录，不写入发布资料；被用户删除的 App
-		// 通过新连接恢复管理资格。
-		if display != (apppublication.AppDisplay{}) {
-			if err := d.connectMgr.Permissions().RememberDisplay(loginAppHex, display); err != nil {
-				return nil, nil, errDetail(kmapi.ErrInternal, "保存应用资料失败")
-			}
-		}
 		if publication != nil && d.connectMgr.LaunchHistory().FloorViolated(info.BsvNetwork, walletPub, loginAppHex, publication.AppVersion) {
 			return nil, nil, errDetail(kmapi.ErrOriginRejected, "app_version_downgrade: 应用版本低于本地最低版本")
+		}
+		if d.connectMgr.LaunchHistory().IsDeleting(info.BsvNetwork, walletPub, loginAppHex) {
+			return nil, nil, errDetail(kmapi.ErrBadRequest, "应用正在删除")
 		}
 		savedLoginAuth := connect.Auth{
 			AuthorizationID: authorizationID,
@@ -1172,6 +1182,12 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 			}
 			loginBins = map[string][]byte{"loginEnvelope": envBytes, "loginSignature": sigBytes}
 		}
+		// 证明生成期间删除可能已清掉审批。提交前在删除锁内复核，防止旧登录重建授权和主行。
+		d.appDeleteMu.Lock()
+		defer d.appDeleteMu.Unlock()
+		if _, live := d.connectMgr.Queue().Get(a.ID); !live {
+			return nil, nil, errDetail(kmapi.ErrNotFound, "登录审批已失效")
+		}
 		if a.SandboxInstanceID == "" {
 			d.sandboxMu.Lock()
 			if cerr := d.checkURLLoginAllowedLocked(loginAppHex); cerr != nil {
@@ -1189,14 +1205,13 @@ func (d *Daemon) execConnectMethod(ctx context.Context, a connect.Approval) (any
 		// Files 启动成功由 Sandbox Runtime（connect.files.finish）在入口求值完成后
 		// 唯一提交；Files 登录只做授权，不单独写启动记录/版本下限。
 		if a.SandboxInstanceID == "" && publication != nil {
-			verifiedURL := ""
-			for _, entry := range publication.URLs {
-				if _, entryOrigin, oerr := connect.CanonicalEntryURL(entry.Address); oerr == nil && entryOrigin == a.Origin {
-					verifiedURL = entry.Address
-					break
-				}
+			verifiedURL := signedEntryForOrigin(publication, a.Origin)
+			if verifiedURL == "" {
+				return nil, nil, errDetail(kmapi.ErrOriginRejected, "签名入口与来源不匹配")
 			}
-			if rerr := d.recordLaunchSuccess(info.BsvNetwork, walletPub, loginAppHex, publication.AppVersion, "url", display, verifiedURL, "", nil, ""); rerr != nil {
+			// 外部反向建连同样核对签名入口与实际来源：仅实际入口精确命中内置配置才绑定。
+			hint := d.builtinHintForVerifiedEntry(info.BsvNetwork, verifiedURL)
+			if rerr := d.recordLaunchSuccess(info.BsvNetwork, walletPub, loginAppHex, publication.AppVersion, "url", display, verifiedURL, "", nil, "", hint); rerr != nil {
 				_ = d.connectMgr.AuthStore().RevokeByID(authorizationID)
 				return nil, nil, errDetail(kmapi.ErrInternal, "启动记录持久化失败")
 			}
@@ -1311,4 +1326,21 @@ func (d *Daemon) execConnectCipher(ctx context.Context, auth connect.Auth, metho
 	default:
 		return nil, nil, errDetail(kmapi.ErrInternal, "未实现")
 	}
+}
+
+// 认领执行和取走原冻结计划不可被删除打断。后续签名、广播均在锁外执行。
+func (d *Daemon) claimApprovalExecution(id string) (connect.Approval, connect.PaymentRecord, *heldPayment, bool) {
+	d.appDeleteMu.Lock()
+	defer d.appDeleteMu.Unlock()
+	claimed, ok := d.connectMgr.Queue().ClaimExecution(id)
+	var payment connect.PaymentRecord
+	var held *heldPayment
+	if ok && claimed.Method == "payment.pay" {
+		key, _ := claimed.Params["paymentKey"].(string)
+		payment, _ = d.connectMgr.Payments().Get(key)
+		if payment.ApprovalID == claimed.ID {
+			held, _ = d.deleteHeld(payment.PaymentID)
+		}
+	}
+	return claimed, payment, held, ok
 }

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { getClient, getInstanceId } from './client.js';
 import { watchTopics } from './subscribe.js';
-import { issueLaunchToken, registerLaunchedApp, registerSandboxApp, attachSandboxPort, setSandboxInstanceHandler, teardownLaunchedApp, launchedAppState } from './connect.js';
+import { focusConnectedOpener, issueLaunchToken, registerLaunchedApp, registerSandboxApp, attachSandboxPort, setSandboxInstanceHandler, teardownLaunchedApp, launchedAppState } from './connect.js';
 import { sandboxLoaderDocument, sandboxCarrierInitMessage } from 'keymaster-sandbox';
 import { seedOfBytes } from 'app-manifest-protocol';
 
@@ -341,13 +341,28 @@ export function useWorkspace({ status, info, conn }) {
         const launched = await launchSandboxView(request, assertCurrent);
         return { status: launched?.status === 'focused' ? 'focused' : 'launched' };
       }
+      // 外部运行连接预检：同公钥已在钱包外打开时不新开窗口，仅行内提示并聚焦持有该连接的 opener。
+      if (expected) {
+        const fresh = await (await getClient()).call(undefined, 'connect.apps.list', {});
+        assertCurrent();
+        const knownAuthIds = new Set();
+        for (const view of registry.current.values()) {
+          for (const id of launchedAppState(view.handle).authorizationIds || []) knownAuthIds.add(id);
+        }
+        const external = (fresh.connections || []).filter(item => !knownAuthIds.has(item.authId) && item.applicationKey?.toLowerCase() === expected);
+        if (external.length) {
+          focusConnectedOpener(external);
+          setError('该应用已在钱包外打开，不能在钱包内重复打开。请先关闭外部页面，或继续在外部页面使用。');
+          return { status: 'focused' };
+        }
+      }
       if (request.mode === 'popup' && !child) reservePopup();
-      const prepared = request.prepare ? await request.prepare() : { url: request.url, expectedAppPublicKeyHex: expected };
+      const prepared = request.prepare ? await request.prepare() : { url: request.url, recordId: request.recordId, expectedAppPublicKeyHex: expected };
       assertCurrent();
       const url = new URL(prepared.url);
       if (!['http:', 'https:'].includes(url.protocol) || url.origin === window.location.origin) throw new Error('应用需要独立的 HTTP 来源。');
       const appKey = prepared.expectedAppPublicKeyHex || expected;
-      const baseId = appKey ? `app:${appKey.toLowerCase()}` : `url:${url.href}`;
+      const baseId = prepared.recordId ? `record:${prepared.recordId}` : appKey ? `app:${appKey.toLowerCase()}` : `url:${url.href}`;
       const id = registry.current.has(baseId) ? `${baseId}:url:${++urlViewSeq.current}` : baseId;
       close(id);
       let frame = null;

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,15 +17,15 @@ import (
 // 决定或认领），落盘成功后 Publish 转为 pending。避免“先可见后落盘”窗口内
 // 的决定/执行与迟到回写互相覆盖。
 type Approval struct {
-	AppPublicKeyHex      string         `json:"appPublicKeyHex"`
-	SandboxInstanceID    string         `json:"sandboxInstanceId,omitempty"`
-	ID                   string         `json:"id"`
-	Method               string         `json:"method"`
-	Params               map[string]any `json:"params"`
-	Origin               string         `json:"origin"`
-	Status               string         `json:"status"`
-	CreatedAt            int64          `json:"createdAt"`
-	DecidedAt            int64          `json:"decidedAt,omitempty"`
+	AppPublicKeyHex   string         `json:"appPublicKeyHex"`
+	SandboxInstanceID string         `json:"sandboxInstanceId,omitempty"`
+	ID                string         `json:"id"`
+	Method            string         `json:"method"`
+	Params            map[string]any `json:"params"`
+	Origin            string         `json:"origin"`
+	Status            string         `json:"status"`
+	CreatedAt         int64          `json:"createdAt"`
+	DecidedAt         int64          `json:"decidedAt,omitempty"`
 	// TerminalAt 为进入终态（rejected/cancelled/done/failed）的时间，用于终态缓存淘汰；
 	// 期限内重复查询返回同一结果，超期后删除释放附件内存。
 	TerminalAt int64 `json:"-"`
@@ -325,6 +326,39 @@ func (q *Queue) AbandonApproved(id string) (Approval, bool) {
 	a.TerminalAt = now
 	a.ReqBinaries = nil
 	return *a, true
+}
+
+// CancelByApp 取消该 App 尚未执行的待办并清除其终态缓存（完整删除专用）。
+// 已认领的执行实例独立收尾，不保留其结果。返回本次转入取消的审批副本。
+func (q *Queue) CancelByApp(appPublicKeyHex string) []Approval {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	now := time.Now().UnixMilli()
+	var cancelled []Approval
+	for id, a := range q.items {
+		if !strings.EqualFold(a.AppPublicKeyHex, appPublicKeyHex) {
+			continue
+		}
+		switch {
+		case a.Status == "pending" || a.Status == "staged":
+			a.Status = "cancelled"
+			a.DecidedAt = now
+			a.TerminalAt = now
+			a.Binaries = nil
+			a.ReqBinaries = nil
+			cancelled = append(cancelled, *a)
+		case a.Status == "approved" && a.ExecState == "":
+			a.Status = "cancelled"
+			a.DecidedAt = now
+			a.TerminalAt = now
+			a.Binaries = nil
+			a.ReqBinaries = nil
+			cancelled = append(cancelled, *a)
+		default:
+			delete(q.items, id)
+		}
+	}
+	return cancelled
 }
 
 // ClaimExecution 认领一次已批准审批的执行权；仅第一次返回 true，调用方负责

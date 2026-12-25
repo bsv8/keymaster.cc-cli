@@ -14,6 +14,7 @@ import (
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/keymaster.cc-cli/apppublication"
 	"github.com/bsv8/keymaster.cc-cli/internal/connect"
+	"github.com/bsv8/keymaster.cc-cli/internal/servicecatalog"
 )
 
 // downloadDeploymentFile 复用普通任务的调度、资金控制和事件，不增加下载协议。
@@ -455,9 +456,75 @@ func (d *Daemon) verifiedConnectSource(params map[string]any, origin string, san
 	return pub.AppPublicKeyHex, "", pub.Display(), pub, nil
 }
 
+// ensureBuiltinApps 按当前网络配置补齐内置行（重复调用不增行、不计数）。
+func (d *Daemon) ensureBuiltinApps(network, walletPub string) error {
+	entries, err := servicecatalog.BuiltinApps(network)
+	if err != nil {
+		return err
+	}
+	list := make([]connect.BuiltinEntry, 0, len(entries))
+	for _, e := range entries {
+		list = append(list, connect.BuiltinEntry{ID: e.ID, Name: e.Name, URL: e.URL})
+	}
+	return d.connectMgr.LaunchHistory().EnsureBuiltin(network, walletPub, list)
+}
+
+// canonicalEntryEq 比较两个入口 URL 的规范形式（精确入口匹配，不以同源代替）。
+func canonicalEntryEq(a, b string) bool {
+	ca, _, ea := connect.CanonicalEntryURL(strings.TrimSpace(a))
+	cb, _, eb := connect.CanonicalEntryURL(strings.TrimSpace(b))
+	return ea == nil && eb == nil && ca == cb
+}
+
+// builtinHintForVerifiedEntry 仅当经实际来源核对的入口与内置配置精确匹配时返回内置标识。
+// 签名列表中的其他 URL 不参与内置身份推断（发布者签名不能证明控制全部声明域名）。
+func (d *Daemon) builtinHintForVerifiedEntry(network string, verifiedURL string) string {
+	if verifiedURL == "" {
+		return ""
+	}
+	entries, err := servicecatalog.BuiltinApps(network)
+	if err != nil {
+		return ""
+	}
+	for _, entry := range entries {
+		if canonicalEntryEq(entry.URL, verifiedURL) {
+			return entry.ID
+		}
+	}
+	return ""
+}
+
+// signedEntryForOrigin 取签名列表中来源匹配的第一条完整入口（保留路径/查询/片段）。
+func signedEntryForOrigin(pub *apppublication.Publication, origin string) string {
+	if pub == nil {
+		return ""
+	}
+	for _, entry := range pub.URLs {
+		if _, entryOrigin, err := connect.CanonicalEntryURL(entry.Address); err == nil && entryOrigin == origin {
+			return entry.Address
+		}
+	}
+	return ""
+}
+
+// launchDisplayName 从记录当前版本资料解析展示名（未绑定内置行用配置名称）。
+func launchDisplayName(r connect.LaunchRecord) string {
+	name := ""
+	if r.LastChannel == "files" {
+		name = r.FilesDisplay.Name
+	} else {
+		name = r.URLDisplay.Name
+	}
+	if name == "" {
+		name = r.ConfigName
+	}
+	return name
+}
+
 // recordLaunchSuccess 记录一次真实启动成功（钱包本地启动记录）。
 // 返回错误供调用方撤销刚建立的授权/拒绝成功回执；instanceID 非空时去重计数。
-func (d *Daemon) recordLaunchSuccess(network, walletPub, appHex, version, channel string, display apppublication.AppDisplay, url string, manifestSeedHash string, manifestRaw []byte, instanceID string) error {
+// builtinID 非空时验明的身份将与内置行合并（首次绑定）。
+func (d *Daemon) recordLaunchSuccess(network, walletPub, appHex, version, channel string, display apppublication.AppDisplay, url string, manifestSeedHash string, manifestRaw []byte, instanceID, builtinID string) error {
 	if d.connectMgr == nil || d.connectMgr.LaunchHistory() == nil {
 		return fmt.Errorf("launch history unavailable")
 	}
@@ -465,6 +532,7 @@ func (d *Daemon) recordLaunchSuccess(network, walletPub, appHex, version, channe
 		AppPublicKeyHex:      strings.ToLower(appHex),
 		Network:              network,
 		WalletPublicKeyHex:   strings.ToLower(walletPub),
+		BuiltinID:            builtinID,
 		CurrentVersion:       version,
 		LastChannel:          channel,
 		LastSuccessAt:        time.Now().UnixMilli(),
@@ -642,7 +710,7 @@ func (d *Daemon) opConnectFilesFinish(ctx context.Context, p kmapi.ConnectFilesF
 		return nil, errDetail(kmapi.ErrOriginRejected, "app_version_downgrade: 应用版本低于本地最低版本")
 	}
 	display := sandboxDisplay(inst.m)
-	if err := d.recordLaunchSuccess(network, walletPub, inst.appHex, inst.m.AppVersion, "files", display, "", inst.seed, inst.raw, inst.id); err != nil {
+	if err := d.recordLaunchSuccess(network, walletPub, inst.appHex, inst.m.AppVersion, "files", display, "", inst.seed, inst.raw, inst.id, ""); err != nil {
 		return nil, errDetail(kmapi.ErrInternal, "启动记录持久化失败")
 	}
 	inst.active = true
@@ -670,16 +738,37 @@ func (d *Daemon) opConnectLauncherList(ctx context.Context) (any, *kmapi.ErrorDe
 	if err != nil {
 		return nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
+	// 列表前按当前网络配置补齐内置行：断网、重复解锁均不增加行或计数。
+	if err := d.ensureBuiltinApps(network, walletPub); err != nil {
+		return nil, errDetail(kmapi.ErrInternal, err.Error())
+	}
 	records := d.connectMgr.LaunchHistory().List(network, walletPub)
 	views := []kmapi.ConnectLaunchRecordView{}
 	for _, r := range records {
 		view := kmapi.ConnectLaunchRecordView{
-			AppVersion: r.CurrentVersion, AppPublicKeyHex: r.AppPublicKeyHex,
-			Channel: r.LastChannel, SuccessCount: r.SuccessCount, LastSuccessAt: r.LastSuccessAt,
+			ID: r.ID, Type: r.Type,
+			SuccessCount: r.SuccessCount, LastSuccessAt: r.LastSuccessAt,
+		}
+		if r.Type == connect.LaunchTypeBuiltin && r.BuiltinID != "" {
+			id := r.BuiltinID
+			view.BuiltinID = &id
+		}
+		if r.AppPublicKeyHex != "" {
+			view.AppPublicKeyHex = &r.AppPublicKeyHex
+		}
+		if r.CurrentVersion != "" {
+			view.AppVersion = &r.CurrentVersion
+		}
+		if r.LastChannel != "" {
+			view.Channel = &r.LastChannel
+		}
+		if name := launchDisplayName(r); name != "" {
+			view.Name = &name
 		}
 		if r.LastChannel == "files" {
-			view.Name = &r.FilesDisplay.Name
-			view.Description = &r.FilesDisplay.Description
+			if r.FilesDisplay.Description != "" {
+				view.Description = &r.FilesDisplay.Description
+			}
 			if r.ManifestB64 != "" {
 				if raw, derr := base64.StdEncoding.DecodeString(r.ManifestB64); derr == nil {
 					if m, perr := appmanifest.Parse(raw); perr == nil {
@@ -689,13 +778,15 @@ func (d *Daemon) opConnectLauncherList(ctx context.Context) (any, *kmapi.ErrorDe
 				}
 			}
 		} else {
-			view.Name = &r.URLDisplay.Name
-			view.Description = &r.URLDisplay.Description
-			view.Icon = &r.URLDisplay.Icon
+			if r.URLDisplay.Description != "" {
+				view.Description = &r.URLDisplay.Description
+			}
+			if r.URLDisplay.Icon != "" {
+				view.Icon = &r.URLDisplay.Icon
+			}
 		}
-		if r.URL != "" {
-			u := r.URL
-			view.URL = &u
+		if entry := r.LaunchURL(); entry != "" {
+			view.URL = &entry
 		}
 		if r.FilesManifestSeedHashHex != "" {
 			s := r.FilesManifestSeedHashHex
@@ -706,17 +797,66 @@ func (d *Daemon) opConnectLauncherList(ctx context.Context) (any, *kmapi.ErrorDe
 	return kmapi.ConnectLaunchHistoryView{Records: views}, nil
 }
 
+// abortSandboxesByApp 中止该公钥的全部沙箱实例（撤销其授权、取消待批）。
+func (d *Daemon) abortSandboxesByApp(appHex string) {
+	d.sandboxMu.Lock()
+	var ids []string
+	for id, inst := range d.sandboxInstances {
+		if strings.EqualFold(inst.appHex, appHex) {
+			ids = append(ids, id)
+		}
+	}
+	d.sandboxMu.Unlock()
+	for _, id := range ids {
+		d.abortSandboxInstance(id)
+	}
+}
+
+// opConnectLauncherRemove 按本地标识完整删除已登记的非内置 App。
+// 后台复核行类型（不信任页面的可删除标记）：内置项（含未绑定）拒绝。
+// 顺序：串行复核 → 释放冻结 → 中止沙箱 → 统一清理授权/数据 → 最后删主行。
+// 不持久化删除进度：失败保留主行，用户重新点击删除从头重试（步骤幂等）。
 func (d *Daemon) opConnectLauncherRemove(ctx context.Context, p kmapi.ConnectLauncherRemoveRequest) (any, *kmapi.ErrorDetail) {
 	if e := d.sandboxAccess(ctx); e != nil {
 		return nil, e
+	}
+	recordID := strings.TrimSpace(p.ID)
+	if recordID == "" {
+		return nil, errDetail(kmapi.ErrBadRequest, "记录标识必填")
 	}
 	network, walletPub, err := d.currentWalletIdentity()
 	if err != nil {
 		return nil, errDetail(kmapi.ErrInternal, err.Error())
 	}
-	if err := d.connectMgr.LaunchHistory().RemoveCard(network, walletPub, p.AppPublicKeyHex); err != nil {
-		return nil, errDetail(kmapi.ErrInternal, err.Error())
+	d.appDeleteMu.Lock()
+	defer d.appDeleteMu.Unlock()
+	row, ok := d.connectMgr.LaunchHistory().GetByID(network, walletPub, recordID)
+	if !ok {
+		return nil, errDetail(kmapi.ErrNotFound, "应用记录不存在")
 	}
+	if row.Type == connect.LaunchTypeBuiltin {
+		return nil, errDetail(kmapi.ErrOriginRejected, "系统内置应用不可删除")
+	}
+	if row.AppPublicKeyHex == "" {
+		return nil, errDetail(kmapi.ErrBadRequest, "应用记录缺少已验证公钥")
+	}
+	pd := connect.PendingDeletion{
+		Network: network, WalletPublicKey: walletPub,
+		RecordID: recordID, AppPublicKeyHex: row.AppPublicKeyHex,
+	}
+	pubkey := pd.AppPublicKeyHex
+	// 先释放待审批付款的冻结输入：释放失败中止删除并保留主行，
+	// 用户重新点击删除时按现存付款记录与冻结重新尝试释放。
+	if rerr := d.releaseFrozenPaymentsForAppDelete(network, walletPub, pubkey); rerr != nil {
+		return nil, errDetail(kmapi.ErrInternal, "删除未完成：冻结付款释放失败："+rerr.Error())
+	}
+	// 先关闭实例与连接并收敛在途写入，再清理持久数据；清理产生的状态
+	// 变化同样纳入删除范围，迟到回调由删除守卫拒绝。
+	d.abortSandboxesByApp(pubkey)
+	if cerr := d.connectMgr.CleanupDeletedApp(pd); cerr != nil {
+		return nil, errDetail(kmapi.ErrInternal, "删除未完成："+cerr.Error())
+	}
+	d.publishConnect()
 	return kmapi.Ok{Ok: true}, nil
 }
 

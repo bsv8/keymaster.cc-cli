@@ -79,16 +79,6 @@
         "bsv8"
       ]
     },
-    "market": {
-      "defaultMarkets": [
-        {
-          "id": "market-default",
-          "name": "\u5185\u7f6e\u5e02\u573a",
-          "directoryUrl": "",
-          "builtIn": true
-        }
-      ]
-    },
     "connect": {
       "applicationOpenMode": "iframe",
       "singleLimitSats": "1055000",
@@ -183,16 +173,6 @@
       "defaultPublishSupplierId": "bsv8",
       "receiveSupplierIds": [
         "bsv8"
-      ]
-    },
-    "market": {
-      "defaultMarkets": [
-        {
-          "id": "market-default",
-          "name": "\u5185\u7f6e\u5e02\u573a",
-          "directoryUrl": "",
-          "builtIn": true
-        }
       ]
     },
     "connect": {

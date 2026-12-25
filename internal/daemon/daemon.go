@@ -99,6 +99,9 @@ type Daemon struct {
 	// overwritten by an earlier request's side effects.
 	settingsApplyMu sync.Mutex
 
+	// appDeleteMu 串行化删除和登录、付款、审批的本地提交。等待用户或网络时不持锁。
+	appDeleteMu sync.Mutex
+
 	httpServer *http.Server
 	listener   net.Listener
 	lockGuard  *dlock.Guard
@@ -106,8 +109,8 @@ type Daemon struct {
 	wsMu    sync.Mutex
 	wsConns map[*wsConn]struct{}
 
-	connectMgr  *connect.Manager
-	sandboxMu   sync.Mutex
+	connectMgr       *connect.Manager
+	sandboxMu        sync.Mutex
 	sandboxInstances map[string]*sandboxInstance
 	sandboxByApp     map[string]string
 	// db 是本钱包实例的统一物理 SQLite（wallet.sqlite），各插件共享；

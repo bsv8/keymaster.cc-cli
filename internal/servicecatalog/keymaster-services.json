@@ -3,9 +3,11 @@
     "collector": {
       "baseUrl": "https://collector.bsv8.com/"
     },
-    "market": {
-      "baseUrl": "https://market.bsv8.com"
-    },
+    "builtinApps": [
+      { "id": "market", "name": "Market", "url": "https://market.bsv8.com" },
+      { "id": "name", "name": "Name", "url": "https://name.bsv8.com" },
+      { "id": "aunel", "name": "Aunel", "url": "https://aunel.bsv8.com" }
+    ],
     "satSupplier": {
       "name": "bsv8",
       "publicKeyHex": "031e6690e2c12ef4f7b96204d6c96652625f7f300606f01f17f7b089c076425918",
@@ -29,9 +31,11 @@
     "collector": {
       "baseUrl": "https://collector-test.bsv8.com/"
     },
-    "market": {
-      "baseUrl": "https://market-test.bsv8.com"
-    },
+    "builtinApps": [
+      { "id": "market", "name": "Market", "url": "https://market-test.bsv8.com" },
+      { "id": "name", "name": "Name", "url": "https://name-test.bsv8.com" },
+      { "id": "aunel", "name": "Aunel", "url": "https://aunel-test.bsv8.com" }
+    ],
     "satSupplier": {
       "name": "bsv8",
       "publicKeyHex": "031e6690e2c12ef4f7b96204d6c96652625f7f300606f01f17f7b089c076425918",

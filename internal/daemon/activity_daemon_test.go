@@ -182,7 +182,7 @@ func TestSyncPaymentActivityAndReconcile(t *testing.T) {
 	if err := store.ModifyOperation(got.ID, func(row *connect.ActivityOperation) bool { *row = got; return true }); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.connectMgr.Payments().Put(rec); err != nil {
+	if _, _, err := d.connectMgr.Payments().Claim(rec, 0); err != nil {
 		t.Fatal(err)
 	}
 	d.reconcilePaymentActivity()

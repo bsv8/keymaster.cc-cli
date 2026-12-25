@@ -3,6 +3,7 @@ package connect
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 	"sync"
 	"time"
 )
@@ -14,6 +15,8 @@ import (
 type LaunchToken struct {
 	URL                     string
 	ExpectedAppPublicKeyHex string
+	RecordID                string
+	BuiltinID               string
 	Token                   string
 	Origin                  string
 	Network                 string
@@ -35,8 +38,10 @@ func NewLaunchStore() *LaunchStore {
 // LaunchTTL 为启动令牌有效期：钱包点击启动后 Demo 应立即自动 launch。
 const LaunchTTL = 5 * time.Minute
 
-// Issue 签发一次性令牌并顺带清理已过期记录。
-func (s *LaunchStore) Issue(origin, network, walletPub, generation string, ttl time.Duration, target ...string) (LaunchToken, error) {
+// Issue 签发一次性令牌并顺带清理已过期记录。目标由后台按 App 记录解析：
+// expectedPubkey 为期望公钥（未绑定内置为空），url 为可信入口，
+// recordID/builtinID 记录行归属供绑定合并。
+func (s *LaunchStore) Issue(origin, network, walletPub, generation string, ttl time.Duration, expectedPubkey, url, recordID, builtinID string) (LaunchToken, error) {
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
 		return LaunchToken{}, err
@@ -47,18 +52,16 @@ func (s *LaunchStore) Issue(origin, network, walletPub, generation string, ttl t
 		return LaunchToken{}, err
 	}
 	rec := LaunchToken{
-		Token:           "launch_" + hex.EncodeToString(b),
-		Origin:          canonical,
-		Network:         network,
-		WalletPublicKey: walletPub,
-		Generation:      generation,
-		ExpiresAt:       now.Add(ttl).UnixMilli(),
-	}
-	if len(target) > 0 {
-		rec.ExpectedAppPublicKeyHex = target[0]
-	}
-	if len(target) > 1 {
-		rec.URL = target[1]
+		Token:                   "launch_" + hex.EncodeToString(b),
+		Origin:                  canonical,
+		Network:                 network,
+		WalletPublicKey:         walletPub,
+		Generation:              generation,
+		ExpiresAt:               now.Add(ttl).UnixMilli(),
+		ExpectedAppPublicKeyHex: expectedPubkey,
+		URL:                     url,
+		RecordID:                recordID,
+		BuiltinID:               builtinID,
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -69,6 +72,20 @@ func (s *LaunchStore) Issue(origin, network, walletPub, generation string, ttl t
 	}
 	s.records[rec.Token] = rec
 	return rec, nil
+}
+
+// InvalidateApp 使该公钥的全部未消费令牌失效（完整删除时调用）。
+func (s *LaunchStore) InvalidateApp(appPublicKeyHex string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for token, rec := range s.records {
+		if rec.ExpectedAppPublicKeyHex != "" && strings.EqualFold(rec.ExpectedAppPublicKeyHex, appPublicKeyHex) {
+			delete(s.records, token)
+			n++
+		}
+	}
+	return n
 }
 
 // Consume 取出并删除令牌；调用方负责校验来源、过期与运行上下文。
@@ -82,4 +99,3 @@ func (s *LaunchStore) Consume(token string) (LaunchToken, bool) {
 	}
 	return rec, ok
 }
-

@@ -39,11 +39,11 @@ export function OverviewApps({ onBrowse }) {
   return <section className="card overview-apps" aria-labelledby="overview-apps-title" data-testid="overview-apps">
     <div className="overview-apps-heading"><h2 id="overview-apps-title">应用</h2><button type="button" className="ghost" onClick={onBrowse}>全部应用</button></div>
     {error && <p className="error" role="alert">应用加载失败：{error} <button type="button" onClick={load}>重试</button></p>}
-    {!entries.length && !error && <p className="hint" role="status">{loading ? '正在加载应用…' : '暂无应用，可通过应用页的 URL 入口打开常用应用。'}</p>}
+    {!entries.length && !error && <p className="hint" role="status">{loading ? '正在加载应用…' : '暂无应用。访问网站并连接钱包登录后，应用会显示在这里。'}</p>}
     <ul className="overview-app-grid" aria-label="应用快捷入口" aria-busy={loading}>
       {entries.map(entry => {
         const name = entry.name || '未命名应用';
-        return <li key={entry.appPublicKeyHex}><button type="button" className="overview-app-tile" data-testid={`overview-app-${entry.appPublicKeyHex}`} disabled={!workspace.ready || workspace.busy} onClick={() => launch(entry)} title={name}>
+        return <li key={entry.id}><button type="button" className="overview-app-tile" data-testid={`overview-app-${entry.id}`} disabled={!workspace.ready || workspace.busy || !launcherLaunchTarget(entry)} onClick={() => launch(entry)} title={name}>
           <AppIcon source={entry.icon || ''} name={name} /><span className="overview-app-name">{name}</span>
         </button></li>;
       })}

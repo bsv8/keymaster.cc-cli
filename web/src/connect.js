@@ -166,10 +166,10 @@ function activityRequestAttachment(req, opId) {
 }
 
 // 钱包主动启动：向后台签发一次性令牌（钱包管理上下文，需已初始化并解锁）。
-// 前端不能自行生成授权；后台由已确认的目标 URL 推导 origin 并绑定，不抓取证明、不做能力预检。
+// 前端不能自行生成授权；后台按 App 记录标识解析可信目标并绑定，不接受页面自报 URL。
 export async function issueLaunchToken(origin, target = {}) {
   const c = await getClient();
-  return c.call(undefined, 'connect.launch.issue', { origin, ...target });
+  return c.call(undefined, 'connect.launch.issue', { recordId: target.recordId || '' });
 }
 
 // 登记钱包启动的应用上下文。origin 为应用精确来源；getSource 返回

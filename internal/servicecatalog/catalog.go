@@ -31,9 +31,15 @@ type Supplier struct {
 	Multiaddrs   []string `json:"multiaddrs"`
 }
 
+type BuiltinApp struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
 type Services struct {
 	Collector           Origin                 `json:"collector"`
-	Market              Origin                 `json:"market"`
+	BuiltinApps         []BuiltinApp           `json:"builtinApps"`
 	Domain              DomainOrigin           `json:"domain"`
 	SatSupplier         Supplier               `json:"satSupplier"`
 	ArbitrationServices []arbitration.Endpoint `json:"arbitrationServices"`
@@ -68,7 +74,7 @@ func override(network, service string) (json.RawMessage, error) {
 			}
 			for key := range row {
 				switch key {
-				case "market", "domain", "satSupplier", "arbitrationServices":
+				case "domain", "satSupplier", "arbitrationServices", "builtinApps":
 				default:
 					return nil, fmt.Errorf("KEYMASTER_DEV_SERVICES.%s.%s 未知", name, key)
 				}
@@ -78,11 +84,8 @@ func override(network, service string) (json.RawMessage, error) {
 			return selected, nil
 		}
 	}
-	if service == "market" || service == "domain" {
-		key := "KEYMASTER_MARKET_URL"
-		if service == "domain" {
-			key = "KEYMASTER_DOMAIN_" + strings.ToUpper(network) + "_URL"
-		}
+	if service == "domain" {
+		key := "KEYMASTER_DOMAIN_" + strings.ToUpper(network) + "_URL"
 		if base := strings.TrimSpace(os.Getenv(key)); base != "" {
 			return json.Marshal(Origin{BaseURL: base})
 		}
@@ -96,15 +99,85 @@ func override(network, service string) (json.RawMessage, error) {
 	return nil, nil
 }
 
+// BuiltinApps returns the effective built-in app entries for a network:
+// catalog defaults, with dev overrides replacing entries by fixed id.
+// Order matches the catalog.
+func BuiltinApps(network string) ([]BuiltinApp, error) {
+	if network != "main" && network != "test" {
+		return nil, fmt.Errorf("服务目录需要明确的钱包网络")
+	}
+	base := Builtin(network).BuiltinApps
+	known := map[string]int{}
+	for i, entry := range base {
+		if err := validateBuiltinApp(network, entry); err != nil {
+			return nil, err
+		}
+		known[entry.ID] = i
+	}
+	raw, err := override(network, "builtinApps")
+	if err != nil {
+		return nil, err
+	}
+	if raw == nil {
+		return append([]BuiltinApp(nil), base...), nil
+	}
+	var replacements []BuiltinApp
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&replacements); err != nil || replacements == nil {
+		return nil, fmt.Errorf("%s.builtinApps 必须是数组", network)
+	}
+	seen := map[string]bool{}
+	for _, entry := range replacements {
+		if err := validateBuiltinApp(network, entry); err != nil {
+			return nil, err
+		}
+		index, ok := known[entry.ID]
+		if !ok {
+			return nil, fmt.Errorf("%s.builtinApps.%s 未知内置标识", network, entry.ID)
+		}
+		if seen[entry.ID] {
+			return nil, fmt.Errorf("%s.builtinApps.%s 重复", network, entry.ID)
+		}
+		seen[entry.ID] = true
+		base[index] = entry
+	}
+	return base, nil
+}
+
+func validateBuiltinApp(network string, entry BuiltinApp) error {
+	if strings.TrimSpace(entry.ID) == "" {
+		return fmt.Errorf("%s.builtinApps.id 必须是非空字符串", network)
+	}
+	if strings.TrimSpace(entry.Name) == "" {
+		return fmt.Errorf("%s.builtinApps[%s].name 必须是非空字符串", network, entry.ID)
+	}
+	raw := strings.TrimSpace(entry.URL)
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return fmt.Errorf("%s.builtinApps[%s].url 必须是有效入口地址", network, entry.ID)
+	}
+	host := parsed.Hostname()
+	loopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
+	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && loopback) {
+		return fmt.Errorf("%s.builtinApps[%s].url 须为 HTTPS 入口或本机 HTTP", network, entry.ID)
+	}
+	return nil
+}
+
 func BaseURL(network, service string) (string, error) {
+	var origin Origin
+	switch service {
+	case "domain":
+		origin.BaseURL = Builtin(network).Domain.BaseURL
+	case "collector":
+		origin.BaseURL = Builtin(network).Collector.BaseURL
+	default:
+		return "", fmt.Errorf("未知服务 %q", service)
+	}
 	raw, err := override(network, service)
 	if err != nil {
 		return "", err
-	}
-	defaults := Builtin(network)
-	origin := defaults.Market
-	if service == "domain" {
-		origin.BaseURL = defaults.Domain.BaseURL
 	}
 	if raw != nil {
 		var fields map[string]json.RawMessage

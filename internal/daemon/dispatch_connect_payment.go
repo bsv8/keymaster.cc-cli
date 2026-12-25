@@ -120,7 +120,7 @@ func (d *Daemon) stopPaymentRetry() {
 	d.paymentRetryWg.Wait()
 }
 
-// heldPayment 为冻结的付款计划：批准前选币并签名保存，批准后原样广播，不重新选币。
+// 释放确定未提交的付款计划和钱包引用。
 func releaseHeldPayment(h *heldPayment) {
 	if h == nil {
 		return
@@ -140,15 +140,6 @@ type heldPayment struct {
 	spend    *wallet.SpendResult
 	wallet   *wallet.Wallet
 	release  func()
-}
-
-func (d *Daemon) heldPayments() map[string]*heldPayment {
-	d.paymentsMu.Lock()
-	defer d.paymentsMu.Unlock()
-	if d.paymentHeld == nil {
-		d.paymentHeld = map[string]*heldPayment{}
-	}
-	return d.paymentHeld
 }
 
 func (d *Daemon) getHeld(key string) (*heldPayment, bool) {
@@ -177,6 +168,56 @@ func (d *Daemon) deleteHeld(key string) (*heldPayment, bool) {
 	return h, ok
 }
 
+// releaseFrozenPaymentsForAppDelete 完整删除 App 前释放其待审批付款的冻结输入：
+// 先取消未执行审批，再对仍为 pending 且未进入执行（无已认领审批、无已签名
+// spend）的付款记录释放冻结。释放失败返回错误且保留 held 与付款记录，
+// 调用方必须据此中止删除并保留主行；成功后冻结输入立即可再用。
+// 仅内存中存在（本进程冻结）的计划可释放；重启后 held 已不存在，
+// 钱包内存池亦随进程重置，无需处理。
+func (d *Daemon) releaseFrozenPaymentsForAppDelete(network, ownerPub, appPub string) error {
+	if d.connectMgr == nil {
+		return nil
+	}
+	// 先取消未执行审批。已认领的执行实例已取走自己的冻结计划。
+	_ = d.connectMgr.Queue().CancelByApp(appPub)
+	var errs []error
+	for _, rec := range d.connectMgr.Payments().List() {
+		if rec.Network != network || !strings.EqualFold(rec.OwnerPublicKeyHex, ownerPub) ||
+			!strings.EqualFold(rec.AppPublicKeyHex, appPub) || rec.Status != connect.PaymentPending {
+			continue
+		}
+		if rec.PaymentID == "" {
+			continue
+		}
+		if rec.ApprovalID != "" {
+			if ap, ok := d.connectMgr.Queue().Get(rec.ApprovalID); ok && ap.Status == "approved" {
+				// 已批准待执行/执行中：禁止释放，沿系统资金处理规则收尾。
+				continue
+			}
+		}
+		held, ok := d.deleteHeld(rec.PaymentID)
+		if !ok || held == nil {
+			continue
+		}
+		if held.spend != nil {
+			// 已签名支出计划不属于可直接释放的未签名冻结。
+			d.putHeld(rec.PaymentID, held)
+			continue
+		}
+		if held.prepared != nil {
+			if err := held.wallet.ReleasePrepared(held.prepared); err != nil {
+				d.putHeld(rec.PaymentID, held)
+				errs = append(errs, fmt.Errorf("release frozen payment %s: %w", rec.PaymentID, err))
+				continue
+			}
+		}
+		if held.release != nil {
+			held.release()
+		}
+	}
+	return errors.Join(errs...)
+}
+
 // validatePaymentRequestParams 结构校验类型化付款参数（审批入队阶段）。
 // 身份绑定与验签在执行前构造阶段完成（parseTypedPayment），结论一致。
 func validatePaymentRequestParams(params map[string]any) error {
@@ -193,11 +234,11 @@ func typedRequestDigest(identity, id string, outputs []typedOutput) (string, err
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func existingPaymentResult(existing connect.PaymentRecord, digest string) (map[string]any, *kmapi.ErrorDetail) {
+func (d *Daemon) existingPaymentResult(existing connect.PaymentRecord, digest string) (map[string]any, *kmapi.ErrorDetail) {
 	if existing.RequestDigest != digest {
 		return nil, errDetail(kmapi.ErrStateConflict, "clientRequestId 已使用且内容不同")
 	}
-	return paymentResultFromRecord(existing), nil
+	return d.paymentResultFromRecord(existing), nil
 }
 
 // trustedPublisherPublicKey 按可信 origin 在钱包认可的域名服务配置内解析发布者公钥。
@@ -237,12 +278,20 @@ func paymentAssetID(network string) string {
 	return "bsv-testnet"
 }
 
-func paymentResultFromRecord(r connect.PaymentRecord) map[string]any {
+func (d *Daemon) paymentResultFromRecord(r connect.PaymentRecord) map[string]any {
 	out := map[string]any{
 		"paymentId":       r.PaymentID,
 		"clientRequestId": r.ClientRequestID,
 		"status":          string(r.Status),
 		"assetId":         paymentAssetID(r.Network),
+	}
+	// 展示名按当前 App 表解析；查不到（已删除）时省略，由展示层回落公钥。
+	if d != nil && d.connectMgr != nil && r.AppPublicKeyHex != "" {
+		if row, ok := d.connectMgr.LaunchHistory().Get(r.Network, r.OwnerPublicKeyHex, r.AppPublicKeyHex); ok {
+			if name := launchDisplayName(row); name != "" {
+				out["appName"] = name
+			}
+		}
 	}
 	if r.Txid != "" && (r.Status == connect.PaymentAccepted || r.Status == connect.PaymentAlreadyKnown) {
 		out["txid"] = r.Txid
@@ -297,7 +346,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	}
 	// 原单只读返回。并发首次请求仍由下方原子 Claim 仲裁。
 	if existing, found := d.connectMgr.Payments().Get(key); found {
-		result, failure := existingPaymentResult(existing, digest)
+		result, failure := d.existingPaymentResult(existing, digest)
 		return result, nil, failure
 	}
 	isQuote := len(typed) == 2 && typed[1].Protocol == protocolQuote
@@ -350,7 +399,13 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 		DomainRegistrationQuote: parsed.QuotePlan, DomainOrder: parsed.OrderPlan, Outputs: outputs,
 		Status: connect.PaymentPending, ActivityOperationID: activityOperationID,
 	}
+	d.appDeleteMu.Lock()
+	if _, e := d.recheckAuthLive(auth.AuthorizationID); e != nil {
+		d.appDeleteMu.Unlock()
+		return nil, nil, e
+	}
 	created, existing, claimErr := d.connectMgr.Payments().Claim(claimedPlaceholder, 64)
+	d.appDeleteMu.Unlock()
 	if claimErr != nil {
 		if claimErr.Error() == "payment-pending-limit" {
 			return nil, nil, errDetail(kmapi.ErrStateConflict, "待处理付款过多")
@@ -359,7 +414,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	}
 	if !created {
 		// 已存在：同 ID 换内容报冲突，否则返回原记录（不重复冻结，不新建审批）。
-		result, failure := existingPaymentResult(existing, digest)
+		result, failure := d.existingPaymentResult(existing, digest)
 		return result, nil, failure
 	}
 	// 本次占位成功，后续冻结/审批/提交都绑定同一 Key 与 RequestDigest。
@@ -378,7 +433,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 		} else if !ok {
 			// 占位已被推进（理论上仅重启收敛可能）：返回当前记录，不覆盖。
 			if curRec, found := d.connectMgr.Payments().Get(key); found {
-				return paymentResultFromRecord(curRec), nil, nil
+				return d.paymentResultFromRecord(curRec), nil, nil
 			}
 		}
 		return nil, nil, errDetail(kmapi.ErrInternal, err.Error())
@@ -435,7 +490,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 			return nil, nil, errDetail(kmapi.ErrInternal, uerr.Error())
 		} else if !ok {
 			if curRec, found := d.connectMgr.Payments().Get(key); found {
-				out := paymentResultFromRecord(curRec)
+				out := d.paymentResultFromRecord(curRec)
 				if curRec.Reason != "cancelled" && curRec.Reason != "input-conflict" {
 					out["reason"] = "payment-unresolved"
 				}
@@ -443,7 +498,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 			}
 			return nil, nil, errDetail(kmapi.ErrInternal, "付款状态更新失败")
 		}
-		out := paymentResultFromRecord(failRec)
+		out := d.paymentResultFromRecord(failRec)
 		// 对外原因收敛为稳定码，本地保留诊断。
 		if reason != "cancelled" && reason != "input-conflict" {
 			out["reason"] = "payment-unresolved"
@@ -492,6 +547,9 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 		sum := sha256.Sum256(unsignedRaw)
 		frozenRec.TemplateDigest = hex.EncodeToString(sum[:])
 	}
+	// 只串行提交本地冻结与审批，不持锁等待选币、用户或网络。
+	d.appDeleteMu.Lock()
+	defer d.appDeleteMu.Unlock()
 	if ok, cur, err := d.connectMgr.Payments().PutIfUnchanged(key, claimedPlaceholder, frozenRec); err != nil {
 		_ = w.ReleasePrepared(prepared)
 		releaseWallet()
@@ -500,7 +558,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 			d.enqueuePaymentWrite(key, paymentRetryOp{op: "delete", base: claimedPlaceholder})
 		} else if !ok {
 			if curRec, found := d.connectMgr.Payments().Get(key); found {
-				return paymentResultFromRecord(curRec), nil, nil
+				return d.paymentResultFromRecord(curRec), nil, nil
 			}
 		}
 		_ = cur
@@ -509,9 +567,9 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 		_ = w.ReleasePrepared(prepared)
 		releaseWallet()
 		// 占位期间记录被改写（终态或收敛）：返回当前记录，不覆盖。
-		return paymentResultFromRecord(cur), nil, nil
+		return d.paymentResultFromRecord(cur), nil, nil
 	}
-	d.putHeld(key, &heldPayment{prepared: prepared, wallet: w, release: releaseWallet})
+	d.putHeld(frozenRec.PaymentID, &heldPayment{prepared: prepared, wallet: w, release: releaseWallet})
 	// 先创建暂存审批（不可见、不可决定），持久化绑定成功后再发布可见。
 	// 审批 params 绑定 paymentKey、requestDigest 与冻结值，执行时复核一致，
 	// 计划被替换则拒绝，要求重新确认。
@@ -529,7 +587,7 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	if ok, cur, err := d.connectMgr.Payments().PutIfUnchanged(key, frozenRec, approvedRec); err != nil {
 		d.connectMgr.Queue().Discard(staged.ID)
 		_ = w.ReleasePrepared(prepared)
-		if held, has := d.deleteHeld(key); has && held != nil {
+		if held, has := d.deleteHeld(frozenRec.PaymentID); has && held != nil {
 			held.release()
 		}
 		// 绑定回写落盘失败：条件删除占位以便重试（防误删后续状态），
@@ -543,13 +601,13 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	} else if !ok {
 		d.connectMgr.Queue().Discard(staged.ID)
 		_ = w.ReleasePrepared(prepared)
-		if held, has := d.deleteHeld(key); has && held != nil {
+		if held, has := d.deleteHeld(frozenRec.PaymentID); has && held != nil {
 			held.release()
 		}
 		// 记录已被并发推进：返回当前记录，不覆盖。
 		_ = cur
 		if curRec, found := d.connectMgr.Payments().Get(key); found {
-			return paymentResultFromRecord(curRec), nil, nil
+			return d.paymentResultFromRecord(curRec), nil, nil
 		}
 		return nil, nil, errDetail(kmapi.ErrInternal, "付款计划已变化，需重新确认")
 	}
@@ -558,14 +616,14 @@ func (d *Daemon) opConnectPaymentPay(ctx context.Context, auth connect.Auth, par
 	if _, published := d.connectMgr.Queue().Publish(staged.ID); !published {
 		d.connectMgr.Queue().Discard(staged.ID)
 		_ = w.ReleasePrepared(prepared)
-		if held, has := d.deleteHeld(key); has && held != nil {
+		if held, has := d.deleteHeld(frozenRec.PaymentID); has && held != nil {
 			held.release()
 		}
 		if ok, derr := d.connectMgr.Payments().DeleteIfUnchanged(key, approvedRec); derr != nil {
 			d.enqueuePaymentWrite(key, paymentRetryOp{op: "delete", base: approvedRec})
 		} else if !ok {
 			if curRec, found := d.connectMgr.Payments().Get(key); found {
-				return paymentResultFromRecord(curRec), nil, nil
+				return d.paymentResultFromRecord(curRec), nil, nil
 			}
 		}
 		return nil, nil, errDetail(kmapi.ErrInternal, "审批发布失败")
@@ -593,7 +651,7 @@ func (d *Daemon) failClaimedNotSigned(key string, base connect.PaymentRecord, re
 		return nil, errDetail(kmapi.ErrInternal, err.Error())
 	} else if !ok {
 		if curRec, found := d.connectMgr.Payments().Get(key); found {
-			out := paymentResultFromRecord(curRec)
+			out := d.paymentResultFromRecord(curRec)
 			if curRec.Reason != "cancelled" && curRec.Reason != "input-conflict" {
 				out["reason"] = "payment-unresolved"
 			}
@@ -601,7 +659,7 @@ func (d *Daemon) failClaimedNotSigned(key string, base connect.PaymentRecord, re
 		}
 		return nil, errDetail(kmapi.ErrInternal, "付款状态更新失败")
 	}
-	out := paymentResultFromRecord(failRec)
+	out := d.paymentResultFromRecord(failRec)
 	out["reason"] = "payment-unresolved"
 	return out, nil
 }
@@ -803,15 +861,20 @@ func verifyFinalPayment(spend *wallet.SpendResult, rec connect.PaymentRecord, si
 // execPaymentApproved 执行已批准的付款：复核原授权及运行代际后，对原计划广播，不重新选币。
 // 审批绑定不可替换的付款记录与计划摘要：核对 paymentKey、requestDigest 与冻结值，
 // 计划被替换则拒绝，要求重新确认。
-func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Approval) (any, map[string][]byte, *kmapi.ErrorDetail) {
-	params := approval.Params
-	keyRaw, _ := params["paymentKey"].(string)
-	if keyRaw == "" {
-		return nil, nil, errDetail(kmapi.ErrBadRequest, "审批缺少付款引用")
+func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Approval, rec connect.PaymentRecord, held *heldPayment) (any, map[string][]byte, *kmapi.ErrorDetail) {
+	// 认领时即从待批池取走。旧执行只释放本次冻结，不依赖 App 行是否仍存在。
+	if held != nil {
+		defer func() {
+			if held.spend == nil {
+				releaseHeldPayment(held)
+			} else if held.release != nil {
+				held.release()
+			}
+		}()
 	}
-	rec, ok := d.connectMgr.Payments().Get(keyRaw)
-	if !ok {
-		return nil, nil, errDetail(kmapi.ErrNotFound, "付款不存在")
+	keyRaw := rec.Key
+	if rec.ApprovalID != approval.ID || rec.PaymentID == "" {
+		return nil, nil, errDetail(kmapi.ErrNotFound, "原付款不存在")
 	}
 	// 复核原授权与运行代际，并核对审批与付款记录的绑定。不借新授权继续旧申请。
 	// 广播前确定无法继续（授权失效、绑定破裂）时，持久收敛为未提交并释放冻结，
@@ -824,7 +887,7 @@ func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Appro
 	_ = auth
 	// 运行代际已在 validatePaymentAuth 中校验。
 	if rec.Status != connect.PaymentPending {
-		return paymentResultFromRecord(rec), nil, nil
+		return d.paymentResultFromRecord(rec), nil, nil
 	}
 	// 审批必须绑定创建时的冻结计划；缺绑定字段的旧审批直接拒绝，需重新确认。
 	// 绑定破裂属于 plan 侧确定失败，同样收敛为未提交并释放冻结（见上）。
@@ -842,8 +905,7 @@ func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Appro
 		return nil, nil, errDetail(kmapi.ErrStateConflict, "付款计划已变化，需重新确认")
 	}
 	var rawHex, txid string
-	held, hasHeld := d.getHeld(keyRaw)
-	if !hasHeld || held == nil || held.prepared == nil {
+	if held == nil || held.prepared == nil {
 		d.convergePaymentNotSigned(rec, "held-missing")
 		return nil, nil, errDetail(kmapi.ErrInternal, "付款计划不可用，需重新确认")
 	}
@@ -903,8 +965,6 @@ func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Appro
 	var broadcastErr error
 	var broadcastTxid string
 	broadcastTxid, broadcastErr = held.wallet.BroadcastPrepared(ctx, "connect-payment", held.spend)
-	held.release()
-	d.deleteHeld(keyRaw)
 	if broadcastErr != nil {
 		status, reason := classifyBroadcastErr(broadcastErr)
 		updated := rec
@@ -914,15 +974,15 @@ func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Appro
 		// 存储失败则排队后台重试，并返回已取得的广播结果（不得把旧 pending 当作执行结果缓存）。
 		if ok, _, err := d.connectMgr.Payments().PutIfUnchanged(keyRaw, rec, updated); err != nil {
 			d.enqueuePaymentWrite(keyRaw, paymentRetryOp{op: "put", base: rec, next: updated})
-			return paymentResultFromRecord(updated), nil, nil
+			return d.paymentResultFromRecord(updated), nil, nil
 		} else if !ok {
 			if curRec, found := d.connectMgr.Payments().Get(keyRaw); found {
-				return paymentResultFromRecord(curRec), nil, nil
+				return d.paymentResultFromRecord(curRec), nil, nil
 			}
 			return nil, nil, errDetail(kmapi.ErrInternal, "付款状态更新失败")
 		}
 		rec = updated
-		return paymentResultFromRecord(rec), nil, nil
+		return d.paymentResultFromRecord(rec), nil, nil
 	}
 	// 广播接受或同笔交易已知：成功，返回 txid。
 	_ = broadcastTxid
@@ -937,24 +997,18 @@ func (d *Daemon) execPaymentApproved(ctx context.Context, approval connect.Appro
 	if ok, _, err := d.connectMgr.Payments().PutIfUnchanged(keyRaw, rec, updated); err != nil {
 		// 落盘失败：排队后台重试，返回已取得的广播结果（不得把旧 pending 当作执行结果缓存）。
 		d.enqueuePaymentWrite(keyRaw, paymentRetryOp{op: "put", base: rec, next: updated})
-		return paymentResultFromRecord(updated), nil, nil
+		return d.paymentResultFromRecord(updated), nil, nil
 	} else if !ok {
 		if curRec, found := d.connectMgr.Payments().Get(keyRaw); found {
-			return paymentResultFromRecord(curRec), nil, nil
+			return d.paymentResultFromRecord(curRec), nil, nil
 		}
 		return nil, nil, errDetail(kmapi.ErrInternal, "付款状态更新失败")
 	}
 	rec = updated
-	return paymentResultFromRecord(rec), nil, nil
+	return d.paymentResultFromRecord(rec), nil, nil
 }
 
-// convergePaymentNotSigned 将广播前确定无法继续的申请持久收敛为未提交并释放
-// 原冻结资源（held 输入与 Shared 引用），再由调用方返回对应错误。
-// 仅用于广播尚未发生的确定性失败；广播结果未知时不得调用（责任继续保留）。
-// 条件更新：记录已被并发推进则不覆盖，直接返回。仅 pending 可收敛，
-// 已终态（accepted/failed/not_signed/unknown）绝不回退。
-// 存储失败时记录保持原状（已回滚），但冻结必须释放，否则资金在当前进程
-// 持续冻结；调用方仍返回原错误，不静默跳过。
+// 仅更新仍属于本次执行的记录。冻结由执行实例独立收尾。
 func (d *Daemon) convergePaymentNotSigned(rec connect.PaymentRecord, reason string) {
 	if rec.Status != connect.PaymentPending {
 		return
@@ -962,21 +1016,8 @@ func (d *Daemon) convergePaymentNotSigned(rec connect.PaymentRecord, reason stri
 	updated := rec
 	updated.Status = connect.PaymentNotSigned
 	updated.Reason = reason
-	ok, _, err := d.connectMgr.Payments().PutIfUnchanged(rec.Key, rec, updated)
-	if err != nil {
-		// 落盘失败：记录未变（已回滚），排队后台重试收敛；但冻结必须立即释放，
-		// 否则资金在当前进程持续冻结。调用方仍返回原错误，不静默跳过。
+	if _, _, err := d.connectMgr.Payments().PutIfUnchanged(rec.Key, rec, updated); err != nil {
 		d.enqueuePaymentWrite(rec.Key, paymentRetryOp{op: "put", base: rec, next: updated})
-		if held, has := d.deleteHeld(rec.Key); has && held != nil {
-			releaseHeldPayment(held)
-		}
-		return
-	}
-	if !ok {
-		return
-	}
-	if held, has := d.deleteHeld(rec.Key); has && held != nil {
-		releaseHeldPayment(held)
 	}
 }
 
@@ -1140,7 +1181,7 @@ func (d *Daemon) opConnectPaymentStatus(ctx context.Context, auth connect.Auth, 
 	if rec.AppPublicKeyHex != auth.AppPublicKeyHex || !strings.EqualFold(rec.OwnerPublicKeyHex, auth.WalletPublicKey) || rec.Network != network {
 		return nil, errDetail(kmapi.ErrNotFound, "付款不存在")
 	}
-	return paymentResultFromRecord(rec), nil
+	return d.paymentResultFromRecord(rec), nil
 }
 
 // rejectPaymentByApproval 在审批被拒绝/取消时将付款置为未提交，避免悬挂 pending。
@@ -1157,7 +1198,7 @@ func (d *Daemon) rejectPaymentByApproval(approval connect.Approval, reason strin
 		return
 	}
 	rec, ok := d.connectMgr.Payments().Get(keyRaw)
-	if !ok {
+	if !ok || rec.ApprovalID != approval.ID {
 		return
 	}
 	if rec.Status != connect.PaymentPending {
@@ -1168,14 +1209,14 @@ func (d *Daemon) rejectPaymentByApproval(approval connect.Approval, reason strin
 	updated.Reason = reason
 	if ok, _, err := d.connectMgr.Payments().PutIfUnchanged(keyRaw, rec, updated); err != nil {
 		d.enqueuePaymentWrite(keyRaw, paymentRetryOp{op: "put", base: rec, next: updated})
-		if held, has := d.deleteHeld(keyRaw); has && held != nil {
+		if held, has := d.deleteHeld(rec.PaymentID); has && held != nil {
 			releaseHeldPayment(held)
 		}
 		return
 	} else if !ok {
 		return
 	}
-	if held, has := d.deleteHeld(keyRaw); has && held != nil {
+	if held, has := d.deleteHeld(rec.PaymentID); has && held != nil {
 		// 释放冻结输入，不广播。
 		releaseHeldPayment(held)
 	}

@@ -16,8 +16,8 @@ import (
 )
 
 // ActivitySession 为永久活动会话（主表）：每个真实连接一条，ID 由钱包
-// 生成，独立于运行时授权 ID。删除 App 不删除历史会话；钱包异常
-// 退出后遗留的未结束会话在下次启动时标记为中断。
+// 生成，独立于运行时授权 ID。断开与撤权保留会话；完整删除 App 时
+// 随 App 一并清除；钱包异常退出后遗留的未结束会话在下次启动时标记为中断。
 type ActivitySession struct {
 	ID              string `json:"id"`
 	AppKey          string `json:"appKey,omitempty"`
@@ -336,6 +336,28 @@ func (s *ActivityStore) EndSessionsByAuthorization(authorizationID, reason strin
 	}
 	_, err = db.Exec(`UPDATE connect_activity_sessions SET status='ended', ended_at=?, end_reason=?
 		WHERE authorization_id=? AND status IN ('establishing','connected')`, at, reason, authorizationID)
+	return err
+}
+
+// DeleteByApp 删除该 App 在当前钱包/网络下的全部会话与操作（完整删除专用）。
+// 未验证身份的会话 app_key 为空，不按来源猜测归属，保留不删。
+func (s *ActivityStore) DeleteByApp(appKey, walletPublicKey, network string) error {
+	if appKey == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	db, err := s.readyLocked()
+	if err != nil {
+		return err
+	}
+	if _, err := db.Exec(`DELETE FROM connect_activity_operations WHERE session_id IN (
+		SELECT id FROM connect_activity_sessions WHERE app_key=? AND wallet_public_key=? AND network=?)`,
+		appKey, walletPublicKey, network); err != nil {
+		return err
+	}
+	_, err = db.Exec(`DELETE FROM connect_activity_sessions WHERE app_key=? AND wallet_public_key=? AND network=?`,
+		appKey, walletPublicKey, network)
 	return err
 }
 

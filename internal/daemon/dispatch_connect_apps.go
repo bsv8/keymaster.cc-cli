@@ -231,41 +231,35 @@ func (d *Daemon) opConnectAppsList(ctx context.Context) (any, *kmapi.ErrorDetail
 	if isAppCaller(ctx) {
 		return nil, errDetail(kmapi.ErrOriginRejected, "App 无权查询应用")
 	}
-	// 应用身份合并授权、许可与历史三方来源：退出/断开删除授权后，有许可或历史
-	// 的应用仍保留管理入口（撤销许可/查询历史），不因授权消失而无法选中。
-	type appInfo struct {
-		origin string
-	}
-	merged := map[string]*appInfo{}
-	touch := func(key, origin string) *appInfo {
-		e, ok := merged[key]
-		if !ok {
-			e = &appInfo{origin: origin}
-			merged[key] = e
-		}
-		if e.origin == "" {
-			e.origin = origin
-		}
-		return e
-	}
-	for _, a := range d.connectMgr.AuthStore().List() {
-		key := connect.ApplicationKey(a.AppPublicKeyHex)
-		touch(key, a.Origin)
-	}
-	for _, e := range d.connectMgr.Permissions().Snapshot() {
-		touch(e.AppKey, e.Origin)
-	}
-	for _, e := range d.connectMgr.History().List("", 1000) {
-		if e.AppKey == "" {
-			continue
-		}
-		touch(e.AppKey, e.Origin)
-	}
+	// 应用目录只来自 App 表（当前钱包/网络）：身份与展示不再由授权/历史拼凑。
+	// 许可与会话仍归各自模块管理，详情按公钥查询。身份不可用（锁定未解锁）
+	// 时目录为空，在线连接与许可照常返回。
 	var apps []map[string]any
-	for key, e := range merged {
-		apps = append(apps, map[string]any{
-			"applicationKey": key, "origin": e.origin,
-		})
+	if network, walletPub, ierr := d.currentWalletIdentity(); ierr == nil {
+		_ = d.ensureBuiltinApps(network, walletPub)
+		authOrigin := map[string]string{}
+		for _, a := range d.connectMgr.AuthStore().List() {
+			key := connect.ApplicationKey(a.AppPublicKeyHex)
+			if authOrigin[key] == "" {
+				authOrigin[key] = a.Origin
+			}
+		}
+		for _, r := range d.connectMgr.LaunchHistory().List(network, walletPub) {
+			if r.AppPublicKeyHex == "" {
+				continue
+			}
+			origin := authOrigin[r.AppPublicKeyHex]
+			if entry := r.LaunchURL(); entry != "" {
+				if _, entryOrigin, err := connect.CanonicalEntryURL(entry); err == nil {
+					origin = entryOrigin
+				}
+			}
+			item := map[string]any{"applicationKey": r.AppPublicKeyHex, "origin": origin}
+			if name := launchDisplayName(r); name != "" {
+				item["name"] = name
+			}
+			apps = append(apps, item)
+		}
 	}
 	// 会话为应用下的在线连接实例（未关闭且未暂停），含创建时间与暂停标记。
 	byID := map[string]connect.Auth{}
