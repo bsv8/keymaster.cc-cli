@@ -176,6 +176,17 @@ export async function issueLaunchToken(origin, target = {}) {
 // 预留窗口（窗口方式）或 iframe contentWindow（页内方式），就绪前可为 null；
 // kind 区分 'window'（独立窗口，页面导航不得误终止）与 'iframe'（随展示关闭）。
 // 返回句柄；其生命周期归钱包整体管理，见 teardownLaunchedApp。
+// 启动令牌与具体启动 Receiver 一一绑定：同源不同窗口不能串用令牌。
+const launchTokenByReceiver = new WeakMap();
+
+/** 后台签发令牌后由展示方调用，把令牌绑定到本次启动的 Receiver。 */
+export function bindLaunchToken(handle, token) {
+  const entry = launchedApps.get(handle);
+  if (!entry || !token) return false;
+  launchTokenByReceiver.set(entry.receiver, token);
+  return true;
+}
+
 export function registerLaunchedApp({ origin, getSource, kind = 'window', child = null }) {
   const holder = { origin, getSource, kind, child };
   const appReceiver = new KeymasterConnectReceiver({
@@ -298,6 +309,7 @@ export function teardownLaunchedApp(handle, { notify = true } = {}) {
     }
   }
   inflightByReceiver.delete(recv);
+  launchTokenByReceiver.delete(recv);
   endConnectionsForReceiver(recv);
   authzByReceiver.delete(recv);
   appKeys.delete(recv);
@@ -552,7 +564,7 @@ function sdkError(method, perr) {
 }
 
 function isEstablishing(method) {
-  return method === 'connect.login' || method === 'connect.launch';
+  return method === 'connect.login';
 }
 
 async function handleRequest(req, recv) {
@@ -575,6 +587,12 @@ async function handleRequest(req, recv) {
         recv.replyError(req, { code: 'invalid_request', message: 'App 身份字段已删除' });
         return;
       }
+      // 钱包启动登录的令牌必须属于本次启动窗口的 Receiver；错配不转发后台、
+      // 不消费令牌，正确窗口仍可凭原令牌完成登录。
+      if (method === 'connect.login' && 'launchToken' in params && launchTokenByReceiver.get(recv) !== params.launchToken) {
+        recv.replyError(req, { code: 'invalid_request', message: '启动令牌与启动窗口不匹配' });
+        return;
+      }
       const raw = await client.callWithBinary({ signal }, 'connect.request.exec', {
         method, params, origin, requestId: req.id,
         ...(sandboxHolder ? { sandboxInstanceId: sandboxHolder.sandboxInstanceId } : {}),
@@ -584,11 +602,11 @@ async function handleRequest(req, recv) {
         pendingApproval.set(res.approvalId, { approvalId: res.approvalId, ctx: req, method, origin, reqId: req.id, receiver: recv });
         await pumpPendingApprovals(res.approvalId);
       } else if (res) {
-        // launch 直接返回授权结果（发起即授权，不经审批），只绑定本次连接；
-        // 登录/恢复的心跳恢复同样直接回执。旧连接不得借新连接的授权执行业务。
+        // 钱包启动登录直接返回授权结果（发起即授权，不经审批），只绑定本次连接；
+        // 普通登录经审批认领后同样绑定对应 Receiver。旧连接不得借新连接的授权执行业务。
         // 已验证 App 公钥由后台随回执提供，用于维护本地视图状态；
         // 内部字段在发给 App 的公开回执前移除。
-        if (req.method === 'connect.launch' && res.authorizationId) { authzOf(recv).set(origin, res.authorizationId); appKeys.set(recv, res.appPublicKeyHex); }
+        if (req.method === 'connect.login' && res.authorizationId) { authzOf(recv).set(origin, res.authorizationId); if (res.appPublicKeyHex) appKeys.set(recv, res.appPublicKeyHex); }
         recv.replyResult(req, toSdkResult(method, res, raw.binaries || {}));
       }
       return;
@@ -755,8 +773,7 @@ function toSdkResult(method, result, binaries) {
       if (!signedEnvelope || !signature) throw new Error('后台未返回意图签名');
       return { signedEnvelope, signature };
     }
-    case 'connect.login':
-    case 'connect.launch': {
+    case 'connect.login': {
       const loginEnvelope = bf('loginEnvelope', 'application/cbor');
       const loginSignature = bf('loginSignature');
       const loginProof = loginEnvelope && loginSignature ? { envelope: loginEnvelope, signature: loginSignature } : undefined;
@@ -873,7 +890,7 @@ async function claimPendingApproval(approvalId, entry) {
     const verifiedAppKey = exec.result?.appPublicKeyHex;
     delete exec.result?.appPublicKeyHex;
     entry.receiver.replyResult(entry.ctx, toSdkResult(entry.method, exec.result, exec.binaries || {}));
-    if (entry.method === 'connect.login' || entry.method === 'connect.launch') {
+    if (entry.method === 'connect.login') {
       const authorizationId = exec.result?.authorizationId;
       if (authorizationId) { authzOf(entry.receiver).set(entry.origin, authorizationId); appKeys.set(entry.receiver, verifiedAppKey); }
     }

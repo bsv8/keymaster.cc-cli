@@ -18,11 +18,30 @@ import (
 // 建立连接类方法：每次调用都需用户确认绑定，不做静默自动执行。
 func isEstablishingConnectMethod(method string) bool {
 	switch method {
-	case "connect.login", "connect.launch":
+	case "connect.login":
 		return true
 	default:
 		return false
 	}
+}
+
+// connectLoginHasLaunchToken 只看 params 是否携带 launchToken 键（出现即走钱包
+// 启动分支，由 execConnectLaunch 严格校验非空与一次性消费；空/非法令牌绝不
+// 回落普通审批）。沙箱登录由 SDK 走普通报文，不携带此键。
+func connectLoginHasLaunchToken(p kmapi.ConnectExecRequest) bool {
+	if p.Params == nil {
+		return false
+	}
+	b, err := json.Marshal(p.Params)
+	if err != nil {
+		return false
+	}
+	var m map[string]any
+	if json.Unmarshal(b, &m) != nil {
+		return false
+	}
+	_, ok := m["launchToken"]
+	return ok
 }
 
 // connectRequirement 返回业务方法是否可用；ok=false 表示该方法
@@ -510,9 +529,9 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		origin = *p.Origin
 	}
 
-	// launch 由钱包主动启动流程消费一次性令牌：发起即授权，不进入审批队列。
-	// 普通 connect.login 继续走审批，不能借此变成免审批登录。
-	if method == "connect.launch" {
+	// 钱包启动分支由钱包主动启动流程消费一次性令牌：发起即授权，不进入审批队列。
+	// 普通 connect.login 继续走审批，不能借此变成免审批登录；沙箱登录不走令牌分支。
+	if method == "connect.login" && connectLoginHasLaunchToken(p) && (p.SandboxInstanceID == nil || *p.SandboxInstanceID == "") {
 		return d.execConnectLaunch(ctx, p, attachments)
 	}
 	// 建立连接类方法：每次调用都需用户确认绑定，不做静默自动执行。
@@ -525,6 +544,11 @@ func (d *Daemon) opConnectExec(ctx context.Context, raw json.RawMessage, attachm
 		sandboxInstanceID := ""
 		if p.SandboxInstanceID != nil {
 			sandboxInstanceID = *p.SandboxInstanceID
+		}
+		// 沙箱登录只接受普通报文；携带 launchToken 的请求不进入沙箱审批分支
+		// （Web 层 SDK Receiver 已按同一矩阵拒绝，此处为后台直调纵深防御）。
+		if sandboxInstanceID != "" && method == "connect.login" && connectLoginHasLaunchToken(p) {
+			return nil, nil, errDetail(kmapi.ErrBadRequest, "沙箱登录不接受 launchToken")
 		}
 		var canonical string
 		if sandboxInstanceID != "" {
@@ -942,7 +966,7 @@ func (d *Daemon) execConnectLaunch(ctx context.Context, p kmapi.ConnectExecReque
 		if sessErr != nil {
 			return nil, nil, errDetail(kmapi.ErrInternal, "活动记录写入失败")
 		}
-		op, opErr := d.beginActivityOperation(activitySession, launchReqID, "connect.launch", attachments)
+		op, opErr := d.beginActivityOperation(activitySession, launchReqID, "connect.login", attachments)
 		if opErr != nil {
 			d.updateActivitySession(activitySession.ID, func(s *connect.ActivitySession) {
 				s.Status = "failed"

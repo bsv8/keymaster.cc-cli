@@ -1,6 +1,11 @@
 allowBuilds:
   esbuild: true
+# pnpm 11.5.1 在锁文件校验时不应用 minimumReleaseAgeExclude；刚发布的
+# keymaster-connect@0.11.1 会被 24h 发布年龄策略阻断，故关闭该检查（与工程仓一致）。
+minimumReleaseAge: 0
 minimumReleaseAgeExclude:
   - keymaster-connect@0.8.0
   - keymaster-api-protocol@0.1.11
   - keymaster-connect@0.9.0
+  - keymaster-connect@0.11.0
+  - keymaster-connect@0.11.1

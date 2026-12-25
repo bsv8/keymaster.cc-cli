@@ -217,7 +217,7 @@ func (d *Daemon) finishActivityByApproval(a connect.Approval, outcome string, fa
 		merged[k] = v
 	}
 	d.finishActivityOperation(op, outcome, merged)
-	if (op.Method == "connect.login" || op.Method == "connect.launch") &&
+	if op.Method == "connect.login" &&
 		(outcome == "failed" || outcome == "rejected" || outcome == "canceled") {
 		reason, _ := merged["errorCode"].(string)
 		if reason == "" {
@@ -468,7 +468,7 @@ func (d *Daemon) handleActivityResult(origin string, attachments map[string][]by
 	// 建连/退出类结果同时驱动会话主表状态（绑定、连接、结束）。
 	bindingID, _ := msg["bindingId"].(string)
 	switch {
-	case op.Method == "connect.login" || op.Method == "connect.launch":
+	case op.Method == "connect.login":
 		if outcome == "succeeded" {
 			d.updateActivitySession(op.SessionID, func(s *connect.ActivitySession) {
 				s.Status = "connected"

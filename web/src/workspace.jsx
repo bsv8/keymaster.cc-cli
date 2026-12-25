@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { getClient, getInstanceId } from './client.js';
 import { watchTopics } from './subscribe.js';
-import { focusConnectedOpener, issueLaunchToken, registerLaunchedApp, registerSandboxApp, attachSandboxPort, setSandboxInstanceHandler, teardownLaunchedApp, launchedAppState } from './connect.js';
+import { bindLaunchToken, focusConnectedOpener, issueLaunchToken, registerLaunchedApp, registerSandboxApp, attachSandboxPort, setSandboxInstanceHandler, teardownLaunchedApp, launchedAppState } from './connect.js';
 import { sandboxLoaderDocument, sandboxCarrierInitMessage } from 'keymaster-sandbox';
 import { seedOfBytes } from 'app-manifest-protocol';
 
@@ -382,6 +382,7 @@ export function useWorkspace({ status, info, conn }) {
       assertCurrent();
       if (registry.current.get(id) !== view || source.closed) throw new Error('Application has closed');
       if (!issued?.launchToken) throw new Error('Launch token unavailable');
+      bindLaunchToken(view.handle, issued.launchToken);
       url.searchParams.set('launchToken', issued.launchToken); url.searchParams.set('sessionWindowOrigin', window.location.origin); url.searchParams.set('mode', frame ? 'iframe' : 'appView');
       if (frame) { frame.src = url.href; setActive(id); } else child.location.replace(url.href);
       return { status: 'launched' };

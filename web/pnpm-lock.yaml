@@ -21,8 +21,8 @@ importers:
         specifier: file:../../KeymasterAPIProtocol/typescript
         version: file:../../KeymasterAPIProtocol/typescript
       keymaster-connect:
-        specifier: file:../../KeymasterConnect
-        version: file:../../KeymasterConnect
+        specifier: 0.11.1
+        version: 0.11.1
       keymaster-sandbox:
         specifier: file:../../KeymasterSandbox
         version: file:../../KeymasterSandbox
@@ -536,8 +536,8 @@ packages:
   keymaster-api-protocol@file:../../KeymasterAPIProtocol/typescript:
     resolution: {directory: ../../KeymasterAPIProtocol/typescript, type: directory}
 
-  keymaster-connect@file:../../KeymasterConnect:
-    resolution: {directory: ../../KeymasterConnect, type: directory}
+  keymaster-connect@0.11.1:
+    resolution: {integrity: sha512-B5pSk8MjI78Vq0HVmVWBsa2OdH5QJCT6MZBdTIiP3gTX6ouiLs4DTjpMTvb/0NdUoOfL89oSMiNuHRFe9L7Y1g==}
     engines: {node: '>=20.19'}
 
   keymaster-sandbox@file:../../KeymasterSandbox:
@@ -1048,7 +1048,7 @@ snapshots:
 
   keymaster-api-protocol@file:../../KeymasterAPIProtocol/typescript: {}
 
-  keymaster-connect@file:../../KeymasterConnect:
+  keymaster-connect@0.11.1:
     dependencies:
       '@adraffy/ens-normalize': 1.11.1
       '@noble/curves': 2.5.0

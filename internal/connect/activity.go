@@ -158,7 +158,7 @@ func signatureCountOf(rec ActivityOperation) int64 {
 		if rec.Facts != nil && rec.Facts["mapPublication"] == true {
 			return 1
 		}
-	case "connect.login", "connect.launch":
+	case "connect.login":
 		if rec.Facts != nil && rec.Facts["loginProof"] == true {
 			return 1
 		}

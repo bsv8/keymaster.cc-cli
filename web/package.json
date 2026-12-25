@@ -15,7 +15,7 @@
     "@bsv/sdk": "1.10.4",
     "keyhold": "2.1.0",
     "keymaster-api-protocol": "file:../../KeymasterAPIProtocol/typescript",
-    "keymaster-connect": "file:../../KeymasterConnect",
+    "keymaster-connect": "0.11.1",
     "keymaster-sandbox": "file:../../KeymasterSandbox",
     "react": "18.3.1",
     "react-dom": "18.3.1",
