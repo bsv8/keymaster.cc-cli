@@ -12,14 +12,14 @@ importers:
         specifier: 1.10.4
         version: 1.10.4
       app-manifest-protocol:
-        specifier: file:../../AppManifestProtocol/typescript
-        version: file:../../AppManifestProtocol/typescript
+        specifier: 0.2.0
+        version: 0.2.0
       keyhold:
         specifier: 2.1.0
         version: 2.1.0
       keymaster-api-protocol:
-        specifier: file:../../KeymasterAPIProtocol/typescript
-        version: file:../../KeymasterAPIProtocol/typescript
+        specifier: 0.3.0
+        version: 0.3.0
       keymaster-connect:
         specifier: 0.11.1
         version: 0.11.1
@@ -463,8 +463,8 @@ packages:
     peerDependencies:
       vite: ^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0
 
-  app-manifest-protocol@file:../../AppManifestProtocol/typescript:
-    resolution: {directory: ../../AppManifestProtocol/typescript, type: directory}
+  app-manifest-protocol@0.2.0:
+    resolution: {integrity: sha512-0Doqh5Xt5giIyB1maKa+J7o67L1nTr4Zp108s5dbE8kvAf/zSisTXtk5Xi3cgz4eGP5Jy0yWew2p5zPzDu2hEA==}
     engines: {node: '>=20.19'}
 
   baseline-browser-mapping@2.11.44:
@@ -533,8 +533,8 @@ packages:
   keyhold@2.1.0:
     resolution: {integrity: sha512-MsphUUVSp9VcpNuO5m7Ug4kd1yhUSr8HUBgZ22EzM0PwwzA1SU8fbf0omgy2apBW7yiVY5yX/7ITd2ow5BDvSQ==}
 
-  keymaster-api-protocol@file:../../KeymasterAPIProtocol/typescript:
-    resolution: {directory: ../../KeymasterAPIProtocol/typescript, type: directory}
+  keymaster-api-protocol@0.3.0:
+    resolution: {integrity: sha512-b2Z4SwPHi69Bf4aDCUyaKn45jZKh4wu9cO9fOTij7mWkV/tNqUaYtoiB0+E4L3cEfmiINO8DHIrPihA7Em5hJg==}
 
   keymaster-connect@0.11.1:
     resolution: {integrity: sha512-B5pSk8MjI78Vq0HVmVWBsa2OdH5QJCT6MZBdTIiP3gTX6ouiLs4DTjpMTvb/0NdUoOfL89oSMiNuHRFe9L7Y1g==}
@@ -975,7 +975,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  app-manifest-protocol@file:../../AppManifestProtocol/typescript:
+  app-manifest-protocol@0.2.0:
     dependencies:
       '@noble/curves': 2.5.0
       '@noble/hashes': 2.5.0
@@ -1046,7 +1046,7 @@ snapshots:
     dependencies:
       '@noble/curves': 2.5.0
 
-  keymaster-api-protocol@file:../../KeymasterAPIProtocol/typescript: {}
+  keymaster-api-protocol@0.3.0: {}
 
   keymaster-connect@0.11.1:
     dependencies:
