@@ -6,11 +6,11 @@ require (
 	fyne.io/systray v1.12.2
 	github.com/adraffy/go-ens-normalize v0.1.1
 	github.com/bsv-blockchain/go-sdk v1.7.2
-	github.com/bsv8/AppManifestProtocol/go v0.0.0-00010101000000-000000000000
+	github.com/bsv8/AppManifestProtocol/go v0.2.0
 	github.com/bsv8/BitFSProtocol v0.8.0
 	github.com/bsv8/ChannelProtocol v0.6.0
 	github.com/bsv8/KeyHold/go/v2 v2.1.0
-	github.com/bsv8/KeymasterAPIProtocol v0.2.0
+	github.com/bsv8/KeymasterAPIProtocol v0.3.0
 	github.com/bsv8/MasterSeed v1.1.0
 	github.com/bsv8/SatSubscriptionProtocol v0.4.1
 	github.com/bsv8/StreamSeed v0.3.0
@@ -133,7 +133,3 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
-
-replace github.com/bsv8/KeymasterAPIProtocol => ../KeymasterAPIProtocol
-
-replace github.com/bsv8/AppManifestProtocol/go => ../AppManifestProtocol/go
