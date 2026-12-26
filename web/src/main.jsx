@@ -106,6 +106,45 @@ function DirPicker({ initial, onPick, onConfirm, onClose }) {
   );
 }
 
+/** 文件详情弹窗：复用目录选择器同款居中 dialog，Esc/点遮罩外关闭；种子 hash 完整展示并可复制。 */
+function FileDetailDialog({ file, rootPathLabel, onCopy, onClose }) {
+  const dialog = useRef(null);
+  const titleId = useId();
+  const pressedOutside = useRef(false);
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  const outside = event => {
+    const bounds = dialog.current.getBoundingClientRect();
+    return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
+  };
+  return (
+    <dialog ref={dialog} className="modal file-detail-dialog" aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onPointerDown={event => { pressedOutside.current = outside(event); }}
+      onPointerUp={event => { if (pressedOutside.current && outside(event)) onClose(); pressedOutside.current = false; }}
+      onPointerCancel={() => { pressedOutside.current = false; }}>
+      <h2 id={titleId}>{file.name || file.path}</h2>
+      <dl className="kv">
+        <dt>{t('路径')}</dt><dd className="mono">{file.path}</dd>
+        <dt>{t('根')}</dt><dd className="mono">{rootPathLabel}</dd>
+        <dt>{t('大小')}</dt><dd>{file.size ?? '—'}</dd>
+        <dt>{t('种子 hash')}</dt>
+        <dd><span className="addr"><span className="mono" style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{file.seedHash || '—'}</span>{file.seedHash && <button type="button" className="ghost" onClick={() => onCopy(file.seedHash)}>{t('复制')}</button>}</span></dd>
+        <dt>{t('块数')}</dt><dd>{file.blocks ?? '—'}</dd>
+        <dt>{t('种子价')}</dt><dd>{file.seedPrice ?? '—'}</dd>
+        <dt>{t('块价')}</dt><dd>{file.blockPrice ?? '—'}{file.override ? ` · ${t('独立价')}` : ''}</dd>
+        <dt>{t('状态')}</dt><dd>{file.state || '—'}{file.error ? ` · ${file.error}` : ''}</dd>
+      </dl>
+      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+        <button type="button" className="ghost" onClick={onClose}>{t('关闭')}</button>
+      </div>
+    </dialog>
+  );
+}
+
 function CollectorPage() {
   const [data, setData] = useState(null);
   const [hist, setHist] = useState([]);
@@ -442,6 +481,8 @@ function App() {
   const [info, setInfo] = useState(null);
   const [roots, setRoots] = useState(null);
   const [files, setFiles] = useState(null);
+  const [fileQuery, setFileQuery] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [error, setError] = useState('');
   const [seed, setSeed] = useState('');
@@ -610,6 +651,13 @@ function App() {
 
   const rootPath = (id) => (roots?.roots || []).find((r) => r.id === id)?.path || '—';
   const defaultRootPath = rootPath(roots?.defaultDownloadRootID);
+  // 文件页搜索：对已加载全量列表按名称/路径/种子 hash/根路径本地过滤；详情按当前快照定位，刷新后自动跟随。
+  const allFiles = files?.files || [];
+  const fileQueryText = fileQuery.trim().toLocaleLowerCase();
+  const visibleFiles = fileQueryText
+    ? allFiles.filter((f) => [f.name, f.path, f.seedHash, rootPath(f.rootId)].some((v) => (v || '').toLocaleLowerCase().includes(fileQueryText)))
+    : allFiles;
+  const selectedFileData = selectedFile ? allFiles.find((f) => f.rootId === selectedFile.rootId && f.path === selectedFile.path) || null : null;
 
   // /settings/plugins 在未连接、未初始化、锁定、全新未创建钱包时都能打开：
   // 该路由的渲染判断放在初始化与解锁页面门禁之前，只允许读取诊断，不扩大业务方法。
@@ -635,9 +683,9 @@ function App() {
           <span className="spacer" />
           <span className="badge" data-testid="connection-state" data-state={conn}>{conn === 'connected' ? t('已连接') : conn === 'connecting' ? t('连接中') : conn === 'protocol-incompatible' ? t('协议不兼容') : t('已断开')}</span>
           {conn === 'disconnected' && <button type="button" className="ghost" onClick={() => retryConnection()}>{t('重试')}</button>}
-          <GlobalApproval wallet={{ network: info?.network, address: info?.address || status?.address }} showSettings={page === 'settings'} />
           <StateBadge state={conn === 'connected' ? status?.state : undefined} locked={status?.locked ?? info?.locked} />
           {info?.network && <span className="badge">{info.network} · {info?.address ? `${info.address.slice(0, 8)}…` : ''}</span>}
+          <GlobalApproval wallet={{ network: info?.network, address: info?.address || status?.address }} showSettings={page === 'settings'} />
         </header>
       <div className="workspace-body">
       <aside id="workspace-menu" className="sidebar" hidden={!sidebarOpen}>
@@ -758,23 +806,28 @@ function App() {
 
       {page === 'files' && (
         <section className="card">
-          <h2>{t('文件')}{t('（{n}）', { n: files?.files?.length ?? 0 })}</h2>
+          <div className="market-heading">
+            <h2>{t('文件')}{t('（{n}）', { n: visibleFiles.length })}</h2>
+            <input type="search" aria-label={t('搜索文件')} placeholder={t('搜索文件')} value={fileQuery} onChange={(e) => setFileQuery(e.target.value)} />
+          </div>
           <table>
             <thead><tr><th>{t('根')}</th><th>{t('路径')}</th><th>{t('大小')}</th><th>{t('seed')}</th><th>{t('价格')}</th><th>{t('状态')}</th></tr></thead>
             <tbody>
-              {(files?.files || []).slice(0, 100).map((f) => (
+              {visibleFiles.slice(0, 100).map((f) => (
                 <tr key={`${f.rootId}:${f.path}`}>
                   <td className="mono">{rootPath(f.rootId)}</td>
-                  <td className="mono">{f.path}</td>
+                  <td><button type="button" className="file-name-button mono" onClick={() => setSelectedFile({ rootId: f.rootId, path: f.path })}>{f.path}</button></td>
                   <td>{f.size ?? '—'}</td>
                   <td className="mono">{f.seedHash?.slice(0, 12)}…</td>
                   <td>{f.seedPrice}/{f.blockPrice}{f.override ? '*' : ''}</td>
                   <td>{f.state}{f.error ? ` · ${f.error}` : ''}</td>
                 </tr>
               ))}
+              {visibleFiles.length === 0 && <tr><td colSpan={6} className="hint">{fileQueryText ? t('没有匹配的文件。') : '—'}</td></tr>}
             </tbody>
           </table>
           <p className="hint">{t('身份为 根路径+相对路径；* 为文件独立价。目录不可访问显错，不自动删除。')}</p>
+          {selectedFileData && <FileDetailDialog file={selectedFileData} rootPathLabel={rootPath(selectedFileData.rootId)} onCopy={copy} onClose={() => setSelectedFile(null)} />}
         </section>
       )}
 

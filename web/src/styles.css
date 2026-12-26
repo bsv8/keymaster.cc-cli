@@ -78,17 +78,19 @@ dialog:modal { overscroll-behavior:contain; }
 dialog::backdrop { background:rgb(0 0 0 / .45); overflow:hidden; overscroll-behavior:contain; }
 @media (max-width:640px) {
  .topbar { flex-wrap:wrap; padding:6px 10px; gap:5px; }
- .topbar .badge { font-size:10px; padding:2px 5px; }
+ .topbar .badge,.topbar button.ghost { height:28px; padding:0 8px; font-size:11px; }
  .sidebar { width:min(260px,70vw); }
  .content { padding:16px 12px 32px; }
 }
+/* 顶栏右侧统一框：徽标与 ghost 按钮同为 32px 高、8px 圆角、0 12px 内边距、13px 字。 */
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
-  border: 1px solid var(--border); color: var(--muted); background: var(--card);
+  height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; line-height: 1;
+  border: 1px solid var(--border); color: var(--muted); background: transparent;
   white-space: nowrap;
 }
-.badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.topbar button.ghost { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; line-height: 1; }
+.badge.ok::before,.badge.warn::before,.badge.bad::before,.badge[data-testid="connection-state"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
 .badge.ok { color: var(--ok); border-color: currentColor; background: var(--ok-soft); }
 .badge.warn { color: var(--warn); border-color: currentColor; background: var(--warn-soft); }
 .badge.bad { color: var(--danger); border-color: currentColor; background: var(--danger-soft); }
@@ -164,47 +166,93 @@ tbody tr:last-child td { border-bottom: 0; }
 .section-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; }
 .section-head h2 { margin: 0; }
 .section-head .hint { margin-left: auto; }
-/* 全局待办条与审批顶层面板：对齐 keymaster.cc ApplicationCenter */
-.application-alert {
-  position: sticky; top: 0; z-index: 40;
-  display: flex; align-items: center; gap: 12px;
-  background: var(--warn-soft); border: 1px solid var(--warn);
-  color: var(--text); border-radius: 10px; padding: 10px 14px; margin: 0 0 14px;
-}
-.application-alert strong { display: inline-flex; align-items: center; gap: 8px; }
-.application-alert strong i {
-  width: 9px; height: 9px; border-radius: 50%; background: var(--warn);
-  animation: app-pulse 2s ease-in-out infinite;
-}
-.application-alert.is-unseen { border-width: 2px; }
+/* 审批顶层面板：完全仿照 keymaster.cc ApplicationCenter（右侧抽屉 + 右下自动提示）。 */
 .application-automatic {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--ok-soft); border: 1px solid var(--ok);
-  border-radius: 10px; padding: 8px 12px; margin: 0 0 14px; font-size: 13px;
+  position: fixed; bottom: 18px; right: 18px; max-width: 420px; z-index: 1100;
+  display: flex; align-items: center; gap: 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: var(--text); padding: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.13); font-size: 12px;
 }
-@keyframes app-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.55; transform: scale(0.85); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .application-alert strong i { animation: none; }
-}
+.application-automatic button { margin-left: 12px; }
 body[data-application-pending] .topbar { box-shadow: 0 0 0 2px var(--warn) inset; }
-dialog.application-drawer {
-  border: 1px solid var(--border); border-radius: 12px; padding: 0;
-  max-width: 640px; width: calc(100% - 32px);
+/* 顶栏末端触发钮（cc application-controls）：无待办只显 «、待办展开红色标签；贴顶栏右沿。 */
+.application-controls { --approval-red: #c52231; position: relative; z-index: 2000; flex: none; }
+.topbar .application-controls { margin-right: -16px; }
+.application-controls button {
+  display: flex; align-items: center; height: 28px; padding: 0 7px;
+  border: 1px solid var(--border); border-right: 0; border-radius: 7px 0 0 7px;
+  background: var(--card); color: var(--text); font-size: 12px; font-weight: 600;
+}
+.application-controls button:hover { border-color: var(--accent); color: var(--accent); }
+.application-controls button[aria-expanded="true"] { opacity: 0; }
+.application-controls__label { display: grid; grid-template-columns: 0fr; transition: grid-template-columns .2s ease-out; }
+.application-controls__label > span {
+  display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap;
+}
+.application-controls button[data-pending="true"] {
+  color: #fff; background: var(--approval-red); border-color: var(--approval-red);
+}
+.application-controls button[data-pending="true"]:hover { background: #aa1927; border-color: #aa1927; color: #fff; }
+.application-controls [data-pending="true"] .application-controls__label { grid-template-columns: 1fr; }
+.application-controls__badge {
+  display: inline-block; min-width: 18px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 99px; font-size: 11px; line-height: 18px; font-weight: 700;
+  font-variant-numeric: tabular-nums; text-align: center; color: var(--approval-red); background: #fff;
+}
+/* 右侧抽屉（cc application-drawer）：全高、左滑入、滑出关闭。 */
+.application-drawer {
+  --approval-red: #c52231;
+  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; box-sizing: border-box;
+  width: min(490px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh;
+  border: 0; border-left: 1px solid var(--border); border-radius: 0;
   background: var(--card); color: var(--text);
+  overflow: visible; transition: transform .24s ease-in-out;
 }
-dialog.application-drawer::backdrop { background: rgba(10, 15, 30, 0.55); }
-.application-drawer header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 18px; border-bottom: 1px solid var(--border);
+.application-drawer[open] { display: flex; flex-direction: column; }
+.application-drawer::backdrop { background: #172c2555; transition: background .24s ease-in-out; }
+.application-drawer > header {
+  display: flex; justify-content: space-between; align-items: center; flex: none;
+  box-sizing: border-box; height: 48px; border-bottom: 1px solid var(--border);
 }
-.application-drawer-body { padding: 16px 18px; max-height: 70vh; overflow: auto; }
+.application-drawer > header h2 {
+  display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 12px; height: 28px;
+  background: inherit; color: inherit; border-radius: 7px 0 0 7px; font-size: 14px;
+  transition: transform .24s ease-in-out;
+}
+.application-drawer > header button {
+  display: grid; place-items: center; margin-right: 8px; padding: 6px;
+  border: 0; background: transparent; color: inherit;
+}
+.application-drawer > header button:hover { background: var(--bg); color: var(--accent); }
+.application-drawer[data-pending="true"] > header { color: #fff; background: var(--approval-red); border-color: var(--approval-red); }
+.application-drawer[data-pending="true"] > header button:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+.application-drawer[data-pending="true"] > header button:focus-visible,
+.topbar .application-controls button[data-pending="true"]:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.application-drawer[data-closing="true"] { transform: translateX(100%); }
+.application-drawer[data-closing="true"]::backdrop { background: transparent; }
+.application-drawer[data-pending="false"] .application-controls__badge { color: var(--muted); background: var(--bg); }
+.application-drawer[data-closing="true"][data-pending="true"] > header h2 { transform: translateX(-100%); }
+@starting-style {
+  .application-drawer[open] { transform: translateX(100%); }
+  .application-drawer[open]::backdrop { background: transparent; }
+  .application-drawer[open][data-pending="true"] > header h2 { transform: translateX(-100%); }
+}
+.application-drawer-body { flex: 1; min-height: 0; padding: 22px; overflow: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .application-controls__label, .application-drawer, .application-drawer::backdrop, .application-drawer > header h2 { transition: none; }
+}
+@media (max-width: 640px) {
+  .application-drawer > header { height: 44px; }
+  .application-drawer-body { padding: 16px; }
+  .topbar .application-controls { margin-right: -10px; }
+  .application-controls button { font-size: 11px; padding: 0 5px; }
+  .application-automatic { left: 12px; right: 12px; }
+}
 .application-identity { margin-bottom: 12px; }
 .application-identity h3 { margin: 0; }
 .application-identity code { display: block; }
-.application-note { color: var(--muted); font-size: 12px; }
+.application-note { padding: 12px 14px; border-radius: 8px; background: var(--bg); font-size: 12px; color: var(--muted); margin: 16px 0; }
 .application-tabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
 .application-tabs button.selected { outline: 2px solid var(--accent); }
 .application-session, .application-setting, .application-history {
@@ -230,6 +278,11 @@ button.overview-app-tile:hover:not(:disabled) { background: var(--bg); }
 /* Persistent form labels and native directory modal. */
 .inline-field { display:flex; flex:1; min-width:0; flex-direction:column; gap:4px; }
 .directory-dialog { color:var(--text); width:calc(100% - 32px); max-height:82dvh; }
+/* 文件页路径按钮与详情弹窗 */
+.file-name-button { background:transparent; border:0; color:var(--accent); padding:0; font-weight:400; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.file-name-button:hover { text-decoration:underline; filter:none; }
+.file-detail-dialog { color:var(--text); width:calc(100% - 32px); }
+.file-detail-dialog h2 { margin-top:0; overflow-wrap:anywhere; }
 .directory-dialog h2 { margin-top:0; }
 
 .wallet-entry { min-height:100dvh; padding:24px 16px 48px; background:var(--template-gradient),var(--bg); }
@@ -251,7 +304,7 @@ button.overview-app-tile:hover:not(:disabled) { background: var(--bg); }
 .wallet-network-options input { flex:none; }.wallet-network-options small { display:block; color:var(--muted); }
 .wallet-steps { display:flex; flex-wrap:wrap; gap:12px; list-style:none; padding:0; color:var(--muted); }.wallet-steps [aria-current=step] { color:var(--accent); font-weight:600; }
 /* 应用市场与独立详情 */
-.app-market{max-width:1100px;margin:auto;display:flex;flex-direction:column;gap:24px}.market-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.market-heading h1,.market-heading h2{margin:0}.market-heading input[type=search]{max-width:320px}.market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:18px}.market-card{padding:22px;border:1px solid var(--border);border-radius:16px;background:var(--card);display:flex;flex-direction:column;gap:14px;min-width:0}.market-card-heading{display:flex;align-items:center;gap:16px;min-width:0}.market-card h3{font-size:16px;margin:0;overflow-wrap:anywhere}.market-card small{color:var(--muted)}.market-card>.hint{flex:1;line-height:1.6}.market-icon{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:var(--bg);border-radius:25%;overflow:hidden;font-size:28px;color:var(--accent)}.market-icon img{width:100%;height:100%;object-fit:cover}.market-star{color:#e5b400!important;font-size:26px!important;line-height:1;padding:8px!important}.market-add{display:flex;gap:16px;flex-wrap:wrap}.market-add label{display:flex;flex-direction:column;gap:8px}.activity-group{margin:18px 0}.activity-group header{display:flex;gap:10px;align-items:center}.activity-group header h3{font-size:14px}
+.app-market{max-width:1100px;margin:auto;display:flex;flex-direction:column;gap:24px}.market-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.market-heading h1,.market-heading h2{margin:0}.market-heading input[type=search]{max-width:320px}.market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:18px}.market-card{padding:22px;border:1px solid var(--border);border-radius:16px;background:var(--card);display:flex;flex-direction:column;gap:14px;min-width:0}.market-card-heading{display:flex;align-items:center;gap:16px;min-width:0}.market-card h3{font-size:16px;margin:0;overflow-wrap:anywhere}.market-card small{color:var(--muted)}.market-card>.hint{flex:1;line-height:1.6}.market-icon{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:var(--bg);border-radius:25%;overflow:hidden;font-size:28px;color:var(--accent)}.market-icon img{width:100%;height:100%;object-fit:cover}.market-star{color:#e5b400!important;font-size:26px!important;line-height:1;padding:8px!important}.market-add{display:flex;gap:16px;flex-wrap:wrap}.market-add label{display:flex;flex-direction:column;gap:8px}.activity-group{margin-bottom:24px}.activity-group header{display:flex;gap:10px;align-items:center}.activity-group header h3{font-size:14px}
 .application-connection-light{flex:0 0 8px;height:8px;margin-inline-start:auto;border-radius:50%;background:var(--danger)}
 .application-connection-light[data-connected=true]{background:var(--ok)}
 .activity-group>ul{display:grid;gap:8px;list-style:none;margin:10px 0 0;padding:0}
@@ -271,6 +324,7 @@ button.overview-app-tile:hover:not(:disabled) { background: var(--bg); }
 .activity-status{font-size:12px;color:var(--muted)}
 .activity-origin,.application-queue-item>time{grid-column:1 / -1;font-size:11px;color:var(--muted)}
 .activity-detail{border-top:1px solid var(--border);padding:12px 14px 14px;overflow-wrap:anywhere}
+.activity-detail p{font-size:13px}
 .activity-detail p:first-child{margin-top:0}
 .activity-detail p:last-child{margin-bottom:0}
 

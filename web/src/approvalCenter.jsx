@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { decideApproval } from './connect.js';
 import { interpretLockingScript } from 'keymaster-connect/script';
@@ -6,6 +6,14 @@ import { t } from './i18n.js';
 import { useConnectData } from './useConnectData.js';
 import { AppIcon, operationName, eventName } from './appPresentation.jsx';
 import { useLauncher } from './appMarket.jsx';
+
+/** 双 Chevron 图标与 cc 的 lucide ChevronsLeft/Right 同路径（CLI 未引入图标库）。 */
+function ChevronsLeft({ size = 16 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5" /><path d="m18 17-5-5 5-5" /></svg>;
+}
+function ChevronsRight({ size = 18 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 17 5-5-5-5" /><path d="m13 17 5-5-5-5" /></svg>;
+}
 
 function fmtTime(ms) {
   try { return new Date(ms).toLocaleString(); } catch { return String(ms); }
@@ -128,7 +136,7 @@ function ActivityRow({ title, status, origin, at, pending = false, onInteraction
   return <li className="activity-row">
     <button type="button" className="application-queue-item" aria-expanded={expanded} aria-controls={detailId} onClick={() => {
       setExpandedOverride(!expanded);
-      onInteraction();
+      onInteraction?.();
     }}>
       <span className="activity-title">{title}</span><span className="activity-status">{status}</span>
       {origin && <span className="activity-origin">{origin}</span>}
@@ -138,28 +146,38 @@ function ActivityRow({ title, status, origin, at, pending = false, onInteraction
   </li>;
 }
 
-function ActivityGroups({ approvals, history, connections, market, wallet, onInteraction }) {
+/** 分组与排序仿 cc ApplicationActivityGroups：待办组优先、组间按最新活动倒序；组内待办与历史合并，待办优先再按时间倒序。 */
+function ActivityGroups({ approvals, history, connections, market, wallet }) {
   const connectedApps = new Set(connections.map(connection => connection.applicationKey));
   const groups = new Map();
+  const groupFor = (key) => {
+    let group = groups.get(key);
+    if (!group) { group = { id: key, pending: [], events: [], latest: 0 }; groups.set(key, group); }
+    return group;
+  };
   for (const approval of approvals) {
-    const key = approval.appPublicKeyHex || approval.origin;
-    const group = groups.get(key) ?? { pending: [], events: [] };
+    const group = groupFor(approval.appPublicKeyHex || approval.origin);
     group.pending.push(approval);
-    groups.set(key, group);
+    group.latest = Math.max(group.latest, approval.createdAt || 0);
   }
   for (const event of history) {
-    const key = event.applicationKey || event.origin;
-    const group = groups.get(key) ?? { pending: [], events: [] };
+    const group = groupFor(event.applicationKey || event.origin);
     group.events.push(event);
-    groups.set(key, group);
+    group.latest = Math.max(group.latest, event.at || 0);
   }
   if (!groups.size) return <p className="application-note">{t('还没有应用处理记录。')}</p>;
-  return <div className="activity-groups">{[...groups].map(([key, group]) => {
+  const ordered = [...groups.values()].sort((a, b) => Number(b.pending.length > 0) - Number(a.pending.length > 0) || b.latest - a.latest);
+  return <div className="activity-groups">{ordered.map(group => {
+    const key = group.id;
     const entry = market.records.find(entry => entry.appPublicKeyHex === key);
     const display = entry ? { name: entry.name, icon: entry.icon } : (market.knownApps.find(app => app.applicationKey === key) || {});
     const name = display.name || t('应用连接申请');
     const connected = connectedApps.has(key);
     const status = t(connected ? '已连接' : '未连接');
+    const rows = [
+      ...group.pending.map(item => ({ type: 'pending', item, at: item.createdAt || 0 })),
+      ...group.events.map(event => ({ type: 'event', event, at: event.at || 0 })),
+    ].sort((a, b) => Number(b.type === 'pending') - Number(a.type === 'pending') || b.at - a.at);
     return <section className="activity-group" key={key}>
       <header>
         <AppIcon icon={display.icon} url={entry?.urls?.[0]?.url} name={name} size={36} />
@@ -167,12 +185,15 @@ function ActivityGroups({ approvals, history, connections, market, wallet, onInt
         <span className="application-connection-light" data-connected={connected} role="img" aria-label={status} title={status} />
       </header>
       <ul>
-        {group.pending.map(item => <ActivityRow key={`pending:${item.id}`} title={operationName(item.method)} status={t('等待授权')} origin={item.origin} at={item.createdAt} pending onInteraction={onInteraction}>
-          <ApprovalCard approval={item} wallet={wallet} onDecide={decide} disabled={false} />
-        </ActivityRow>)}
-        {group.events.sort((a, b) => b.at - a.at).map(event => <ActivityRow key={`history:${event.id}`} title={operationName(event.method)} status={eventName(event)} origin={event.origin} at={event.at} onInteraction={onInteraction}>
-          <p>{t(event.auto ? '使用已有永久授权' : '人工处理或连接事件')}</p>
-        </ActivityRow>)}
+        {rows.map(row => row.type === 'pending'
+          ? <ActivityRow key={`pending:${row.item.id}`} title={operationName(row.item.method)} status={t('等待授权')} origin={row.item.origin} at={row.item.createdAt} pending>
+            <ApprovalCard approval={row.item} wallet={wallet} onDecide={decide} disabled={false} />
+          </ActivityRow>
+          : <ActivityRow key={`history:${row.event.id}`} title={operationName(row.event.method)} status={eventName(row.event)} origin={row.event.origin} at={row.event.at}>
+            <p>{t(row.event.auto ? '使用已有永久授权' : '人工处理或连接事件')}</p>
+            {row.event.errorCode && <p>{t('错误代码')} {row.event.errorCode}</p>}
+            {row.event.detail && <p>{t('详情')} {row.event.detail}</p>}
+          </ActivityRow>)}
       </ul>
     </section>;
   })}</div>;
@@ -189,11 +210,12 @@ export function GlobalApproval({ wallet, showSettings }) {
   useEffect(() => { setSettingsOutlet(showSettings ? document.getElementById('application-reminders-settings') : null); }, [showSettings]);
   const autoSeen = useRef(new Set());
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [sound, setSound] = useState('off');
   const [notification, setNotification] = useState('未开启');
   const [reminder, setReminder] = useState('');
-  const [seen, setSeen] = useState(false);
   const dialog = useRef(null);
+  const pressedBackdrop = useRef(false);
   const audio = useRef(null);
   const notified = useRef(new Set());
   const soundAt = useRef(0);
@@ -203,7 +225,7 @@ export function GlobalApproval({ wallet, showSettings }) {
   const pendingKey = approvals.map((a) => a.id).join('|');
 
   const review = () => {
-    setSeen(true);
+    setClosing(false);
     setOpen(true);
   };
 
@@ -228,7 +250,6 @@ export function GlobalApproval({ wallet, showSettings }) {
     const fresh = approvals.filter((a) => !notified.current.has(a.id));
     for (const a of fresh) notified.current.add(a.id);
     if (!fresh.length) return;
-    setSeen(false);
     void play(true);
     if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       try {
@@ -256,28 +277,69 @@ export function GlobalApproval({ wallet, showSettings }) {
     return () => { document.body.removeAttribute('data-application-pending'); document.title = originalTitle.current; if (icon && originalIcon.current) icon.href = originalIcon.current; };
   }, [count]);
 
-  useEffect(() => {
-    if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
-    if (!open && dialog.current?.open) dialog.current.close();
-  }, [open]);
+  // 滑出动画完成再卸载内容；无过渡（减少动态效果）时 getAnimations 为空、立即关闭，与 cc 一致。
+  useLayoutEffect(() => {
+    const panel = dialog.current;
+    if (!panel) return;
+    if (!open) {
+      if (panel.open) panel.close();
+      return;
+    }
+    if (!panel.open) panel.showModal();
+    if (!closing) return;
+    let active = true;
+    void Promise.allSettled(panel.getAnimations().map(animation => animation.finished)).then(() => {
+      if (active) setOpen(false);
+    });
+    return () => { active = false; };
+  }, [open, closing]);
 
   useEffect(() => () => { try { audio.current?.close(); } catch { /* ignore */ } }, []);
 
+  const label = `${t('待审批')} ${count}`;
+  const heading = <>{t('待审批')}<span className="application-controls__badge">{count}</span></>;
   return (
     <>
-      <button type="button" className="ghost" data-testid="global-pending" onClick={() => review()}>{t('待处理')} {count}</button>
+      <span className="application-controls">
+        <button type="button" aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open}
+          aria-controls="application-activity-dialog" data-pending={count > 0} data-testid="global-pending" onClick={() => review()}>
+          <ChevronsLeft size={16} />
+          <span className="application-controls__label" aria-hidden="true"><span>{heading}</span></span>
+        </button>
+      </span>
       {settingsOutlet && createPortal(<div className="row">
       <button type="button" className="ghost" onClick={async () => { try { audio.current ??= new AudioContext(); await audio.current.resume(); if (audio.current.state !== 'running') throw new Error(); setSound('ready'); await play(true); } catch { setSound('failed'); } }}>{sound === 'off' ? t('启用 / 试听提示音') : sound === 'failed' ? t('声音未启用 · 重试') : t('试听提示音')}</button>
       <button type="button" className="ghost" title={t('浏览器可能限制后台发声和系统通知；静音、勿扰与挂起无法绕过')} onClick={async () => { try { if (typeof Notification === 'undefined') { setNotification(t('浏览器不支持')); return; } const p = await Notification.requestPermission(); setNotification(p === 'granted' ? t('已允许') : t('未获允许')); } catch { setNotification(t('开启失败')); } }}>{t('系统通知')}：{notification}</button>
       </div>, settingsOutlet)}
       {createPortal(<>
-        {count ? <aside className={`application-alert ${seen ? '' : 'is-unseen'}`} aria-label={t('待处理应用授权')}><strong><i />{t('待授权')} {count} {t('项')}</strong><span>{approvals.map((a) => operationName(a.method)).join(' · ')}</span><button type="button" onClick={() => review()}>{t('查看并处理 →')}</button>{sound === 'failed' ? <small role="status">{t('提示音未播放')}</small> : null}</aside> : null}
         {reminder ? <aside className="application-automatic" role="status">{reminder}<button type="button" onClick={() => setReminder('')}>{t('关闭')}</button></aside> : null}
-        <dialog ref={dialog} data-testid="connect-approval-dialog" className="application-drawer" onCancel={() => setOpen(false)} onClose={() => setOpen(false)} aria-labelledby="application-approval-title">
-          <header><h2 id="application-approval-title">{t('应用授权 · 待处理')} {count} {t('项')}</h2><button type="button" aria-label={t('关闭审批，返回原工作')} onClick={() => setOpen(false)}>✕</button></header>
+        <dialog ref={dialog} id="application-activity-dialog" data-application-approval data-testid="connect-approval-dialog" className="application-drawer"
+          data-closing={closing} data-pending={count > 0} aria-labelledby="application-approval-title"
+          onPointerDownCapture={event => {
+            // 原生遮罩的事件目标也是 dialog，按下和点击都须在面板左侧。
+            pressedBackdrop.current = event.isPrimary && event.button === 0 &&
+              event.target === event.currentTarget && event.clientX < event.currentTarget.getBoundingClientRect().left;
+          }}
+          onPointerCancel={() => { pressedBackdrop.current = false; }}
+          onClick={event => {
+            if (pressedBackdrop.current && event.target === event.currentTarget &&
+                event.clientX < event.currentTarget.getBoundingClientRect().left) setClosing(true);
+            pressedBackdrop.current = false;
+          }}
+          onCancel={event => { event.preventDefault(); setClosing(true); }}
+          onClose={() => { if (!dialog.current?.open) setOpen(false); }}>
+          <header>
+            <h2 id="application-approval-title" aria-label={`${t('应用处理记录')} ${t('待处理 {count}', { count })}`}>
+              {heading}
+            </h2>
+            <button type="button" aria-label={t('关闭审批，返回原工作')} onClick={() => setClosing(true)}>
+              <ChevronsRight size={18} />
+            </button>
+          </header>
           <div className="application-drawer-body">
+            {count > 0 && sound === 'failed' && <p role="status">{t('提示音未播放')}</p>}
             {err && <p className="error">{err}</p>}
-            {open && <ActivityGroups approvals={approvals} history={history} connections={apps.connections ?? []} market={market} wallet={wallet} onInteraction={() => setSeen(true)} />}
+            {open && <ActivityGroups approvals={approvals} history={history} connections={apps.connections ?? []} market={market} wallet={wallet} />}
           </div>
         </dialog>
       </>, document.body)}
