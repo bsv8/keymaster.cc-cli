@@ -73,7 +73,11 @@ async function fetchBackendForConnection(connection) {
 export async function refreshBackendInspect() {
   const connection = activeConnection;
   if (!connection || !connection.raw) throw new Error('后台连接不可用');
-  return fetchBackendForConnection(connection);
+  // 装配失败时，诊断页的连接回调可能与失败诊断同时触发。
+  connection.inspectPending ??= fetchBackendForConnection(connection).finally(() => {
+    connection.inspectPending = null;
+  });
+  return connection.inspectPending;
 }
 
 function failingBusinessClient(raw, frontendError) {
@@ -134,9 +138,8 @@ async function connectOnce(generation) {
       try { connection.plugins.dispose()?.catch?.(() => {}); } catch { /* ignore */ }
     }
   });
-  // 进入页面、连接建立后读取后台只读诊断；失败不影响连接。
-  void fetchBackendForConnection(connection).catch(() => {});
   if (plugins) return plugins.client;
+  void refreshBackendInspect().catch(() => {});
   // 前台装配失败：保留诊断传输，业务调用明确失败，诊断仍可经固定只读调用取得。
   return failingBusinessClient(c, frontendError || new Error('前台插件装配失败'));
 }

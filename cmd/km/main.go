@@ -5,12 +5,10 @@
 //
 //	km install [--data-dir DIR]     install binary + systemd unit (repeatable)
 //	km daemon [--data-dir DIR]      run background (serves Web for init when fresh), locked start otherwise
-//	km unlock [--api URL]           hidden TTY password, shared unlock flow
 //	km info [--api URL]             network, lock, address, QR, balance
 //	km get <seed> [--api URL]       submit task, stream progress, disconnect safe
 //
-// The daemon is the sole owner. CLI/Web never write persistent files directly
-// and never read private keys. Old -server/-out/-admin/-config entry points
+// The daemon is the sole owner. CLI clients never read private keys. Old -server/-out/-admin/-config entry points
 // are retired: they exit with usage guidance instead of starting a second
 // execution mode.
 package main
@@ -18,20 +16,20 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
-	"golang.org/x/term"
-
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/keymaster.cc-cli/internal/daemonrun"
+	"github.com/bsv8/keymaster.cc-cli/internal/keyora"
 	"github.com/bsv8/keymaster.cc-cli/internal/session"
 	"github.com/bsv8/keymaster.cc-cli/internal/tray"
 )
@@ -96,7 +94,7 @@ func run(args []string) int {
 			a == "-listen" || strings.HasPrefix(a, "-listen=") ||
 			a == "-discover" || strings.HasPrefix(a, "-discover=") ||
 			a == "-legacy-direct" || a == "-discover=false":
-			fmt.Fprintln(os.Stderr, "km: 旧入口已退役，请使用新命令：km install | daemon | unlock | info | get <seed>")
+			fmt.Fprintln(os.Stderr, "km: 旧入口已退役，请使用新命令：km install | daemon | info | get <seed>")
 			usage(os.Stderr)
 			return exitUsage
 		case a == "-h" || a == "--help":
@@ -107,6 +105,9 @@ func run(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "km:", err)
 		return exitUsage
+	}
+	if len(args) == 0 {
+		return cmdDaemon(g, nil)
 	}
 	if len(rest) == 0 {
 		usage(os.Stderr)
@@ -127,8 +128,6 @@ func run(args []string) int {
 		return cmdDaemon(g, cmdArgs)
 	case "internal-tray":
 		return cmdInternalTray()
-	case "unlock":
-		return cmdUnlock(g, cmdArgs)
 	case "info":
 		return cmdInfo(g, cmdArgs)
 	case "get":
@@ -155,21 +154,23 @@ func usage(w io.Writer) {
   km live ingest --sell-root DIR --channel-public-key HEX --title TITLE --cover FILE
                          从标准输入接收单轨 fMP4，在售卖目录生成签名媒体节点和 END
   km install [--data-dir DIR]   安装程序、检查初始化状态、生成系统服务
+  km                       启动桌面后台与托盘
   km daemon [--data-dir DIR] [--port PORT] [--no-tray]
                          运行后台；未初始化时 serve Web 供浏览器初始化，已有钱包时以锁定状态启动；--port 只覆盖本次监听端口，不写回文件；默认启用 Web Admin 与托盘
-  km unlock [--api URL] [--data-dir DIR]
+  km daemon --no-tray --keyora-socket PATH --keyora-token-file PATH [--data-dir DIR]
+                         Linux 服务从 Keyora 领取 WALLET_PASSWORD 解密本机 KeyHold
   km info [--api URL] [--data-dir DIR]
   km get <seedhashhex> [--api URL] [--data-dir DIR]
   km service <install|uninstall|status|start|stop|restart> [--data-dir DIR]
 
 全局选项:
   --data-dir DIR   数据目录（默认 ~/.km；系统服务建议 /var/lib/km）
-  --api URL        后台 HTTP 地址，如 http://127.0.0.1:2100（默认读本机 settings/overrides.json，无后台时本地命令内嵌启动）
+  --api URL        后台 HTTP 地址，如 http://127.0.0.1:2100（默认读本机 settings/overrides.json）
 
 说明:
   后台仅监听 127.0.0.1，无 token；远程访问由用户反向代理与认证负责，远程解锁请用 HTTPS。
   初始化在浏览器完成（新建/导入 KeyHold，网络最后选择，key.json 只存纯 KeyHold）；终端不再提供 init。
-  本地 info/get 无外部后台时内嵌启动（需密码+独占锁），退出即关闭；unlock 仅用于外部后台。`)
+  info/get 只连接运行中的后台，请先启动 km daemon。退出客户端不会停止后台。`)
 }
 
 func isSeedHash(s string) bool {
@@ -184,76 +185,24 @@ func isSeedHash(s string) bool {
 	return true
 }
 
-// readHiddenPasswordWithContext reads a hidden password from the terminal
-// (stdin when it is a TTY, else /dev/tty) and honors ctx cancellation
-// (Ctrl-C): on cancel it restores the terminal state, moves to a new line
-// and returns ctx.Err() so the caller can close any just-opened daemon and
-// release the data directory lock instead of hanging on input.
-func readHiddenPasswordWithContext(ctx context.Context, prompt string) (string, error) {
-	// Never read from args, env, config or systemd credentials.
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	select {
-	case <-ctx.Done():
-		return "", ctx.Err()
-	default:
-	}
-	fd := int(os.Stdin.Fd())
-	var tty *os.File
-	if term.IsTerminal(fd) {
-		tty = nil
-	} else {
-		var err error
-		tty, err = os.OpenFile("/dev/tty", os.O_RDONLY, 0)
-		if err != nil {
-			return "", errors.New("没有交互终端，无法读取密码")
-		}
-		defer tty.Close()
-		fd = int(tty.Fd())
-	}
-	// Best-effort terminal state for restoration on cancellation. The
-	// blocked ReadPassword below restores it on return; when we give up
-	// early we restore it ourselves so the shell is not left in raw mode.
-	oldState, stateErr := term.GetState(fd)
-	fmt.Fprint(os.Stderr, prompt)
-	type result struct {
-		value string
-		err   error
-	}
-	ch := make(chan result, 1)
-	go func() {
-		value, err := term.ReadPassword(fd)
-		if err != nil {
-			ch <- result{"", err}
-			return
-		}
-		ch <- result{strings.TrimRight(string(value), "\r\n"), nil}
-	}()
-	select {
-	case <-ctx.Done():
-		if stateErr == nil {
-			_ = term.Restore(fd, oldState)
-		}
-		fmt.Fprintln(os.Stderr)
-		// The reader goroutine stays blocked until the next Enter and
-		// then exits (buffered channel, process is leaving anyway).
-		return "", ctx.Err()
-	case res := <-ch:
-		fmt.Fprintln(os.Stderr)
-		if res.err != nil {
-			return "", res.err
-		}
-		return res.value, nil
-	}
-}
-
 func cmdDaemon(g globalFlags, args []string) int {
 	noTray := false
+	var source keyora.Source
 	port := 0
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch a {
+		case "--keyora-socket", "--keyora-token-file":
+			i++
+			if i >= len(args) || !filepath.IsAbs(args[i]) || runtime.GOOS != "linux" {
+				fmt.Fprintln(os.Stderr, "km: Keyora 需要 Linux 上的绝对路径")
+				return exitUsage
+			}
+			if a == "--keyora-socket" {
+				source.Socket = args[i]
+			} else {
+				source.TokenFile = args[i]
+			}
 		case "--no-tray", "--no-tray=true":
 			noTray = true
 		case "--no-tray=false":
@@ -296,6 +245,14 @@ func cmdDaemon(g globalFlags, args []string) int {
 	if handled, code := runAsWindowsServiceIfNeeded(layout.Dir); handled {
 		return code
 	}
+	var keyoraSource *keyora.Source
+	if source.Socket != "" || source.TokenFile != "" {
+		if source.Socket == "" || source.TokenFile == "" || !noTray {
+			fmt.Fprintln(os.Stderr, "km: Keyora 模式需同时指定 --no-tray、--keyora-socket 和 --keyora-token-file")
+			return exitUsage
+		}
+		keyoraSource = &source
+	}
 	mode := daemonrun.TrayAuto
 	if noTray {
 		mode = daemonrun.TrayNever
@@ -310,6 +267,7 @@ func cmdDaemon(g globalFlags, args []string) int {
 		DataDir:          layout.Dir,
 		Port:             port,
 		Tray:             mode,
+		Keyora:           keyoraSource,
 		ExitCodeOnSignal: exitCancelled,
 	})
 }
@@ -331,71 +289,6 @@ func cmdInternalTray() int {
 	return tray.RunChild(os.Stdin, os.Stdout, logf)
 }
 
-func cmdUnlock(g globalFlags, args []string) int {
-	if len(args) != 0 {
-		fmt.Fprintln(os.Stderr, "km unlock 不接受参数")
-		return exitUsage
-	}
-	// Unlock is for an external daemon. Never create an embedded daemon
-	// that would exit immediately just to run unlock.
-	base, err := session.ResolveBaseURL(g.api, g.dataDir)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "km:", err)
-		fmt.Fprintln(os.Stderr, "km: 本地命令（info/get）启动时会自行询问密码并解锁，无需单独 unlock")
-		return exitError
-	}
-	if err := session.ValidateAPIURL(base); err != nil {
-		fmt.Fprintln(os.Stderr, "km:", err)
-		return exitError
-	}
-	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	probe, err := session.DialExternal(context.Background(), base)
-	if err == nil {
-		defer probe.Close()
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	var st kmapi.Status
-	if err == nil {
-		st, err = probe.Status(ctx)
-	}
-	if err != nil {
-		if session.IsConnectionFailure(err) {
-			fmt.Fprintln(os.Stderr, "km:", err)
-			fmt.Fprintln(os.Stderr, "km: 没有外部后台；本地命令（info/get）启动时会自行询问密码，不创建随即退出的内嵌后台")
-			return exitError
-		}
-		fmt.Fprintln(os.Stderr, "km:", err)
-		return exitError
-	}
-	if err := kmapi.CheckIdentity(st); err != nil {
-		fmt.Fprintln(os.Stderr, "km:", err)
-		return exitError
-	}
-	password, err := readHiddenPasswordWithContext(sigCtx, "钱包密码: ")
-	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			fmt.Fprintln(os.Stderr, "km: 已取消")
-			return exitCancelled
-		}
-		fmt.Fprintln(os.Stderr, "km:", err)
-		return exitError
-	}
-	if password == "" {
-		fmt.Fprintln(os.Stderr, "km: 密码不能为空")
-		return exitError
-	}
-	unlockCtx, unlockCancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer unlockCancel()
-	if err := probe.Unlock(unlockCtx, password); err != nil {
-		fmt.Fprintln(os.Stderr, "km:", err)
-		return exitError
-	}
-	fmt.Println("已解锁")
-	return exitOK
-}
-
 func cmdInfo(g globalFlags, args []string) int {
 	if len(args) != 0 {
 		fmt.Fprintln(os.Stderr, "km info 不接受参数")
@@ -403,7 +296,7 @@ func cmdInfo(g globalFlags, args []string) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	sess, warning, err := session.OpenSession(ctx, g.api, g.dataDir, readHiddenPasswordWithContext)
+	sess, warning, err := session.OpenSession(ctx, g.api, g.dataDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "km:", err)
 		return exitError
@@ -421,11 +314,7 @@ func cmdInfo(g globalFlags, args []string) int {
 	network := info.Network
 	locked := info.Locked
 	address := info.Address
-	if sess.Mode == "embedded" {
-		fmt.Printf("模式: 内嵌后台（当前进程，退出即关闭）\n")
-	} else {
-		fmt.Printf("模式: 外部后台（CLI 退出后台继续）\n")
-	}
+	fmt.Printf("模式: 外部后台（CLI 退出后台继续）\n")
 	fmt.Printf("后台: %s\n", sess.APIURL)
 	fmt.Printf("数据目录: %s\n", sess.DataDir)
 	if network != "" {
@@ -499,7 +388,7 @@ func cmdGet(g globalFlags, args []string) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	sess, warning, err := session.OpenSession(ctx, g.api, g.dataDir, readHiddenPasswordWithContext)
+	sess, warning, err := session.OpenSession(ctx, g.api, g.dataDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "km:", err)
 		return exitError
@@ -509,23 +398,15 @@ func cmdGet(g globalFlags, args []string) int {
 		fmt.Fprintln(os.Stderr, "km: 提示:", warning)
 	}
 	client := sess.Client
-	if sess.Mode == "embedded" {
-		fmt.Fprintln(os.Stderr, "模式: 内嵌后台（Ctrl-C 将取消在途工作并有界收尾）")
-	} else {
-		fmt.Fprintln(os.Stderr, "模式: 外部后台（Ctrl-C 只停显示，后台继续）")
-	}
+	fmt.Fprintln(os.Stderr, "模式: 外部后台（Ctrl-C 只停显示，后台继续）")
 	if _, err := client.CreateTask(ctx, seed); err != nil {
 		fmt.Fprintln(os.Stderr, "km:", err)
 		return exitError
 	}
-	if sess.Mode == "embedded" {
-		fmt.Printf("已提交下载任务: %s（内嵌后台；完成并收尾后退出）\n", seed)
-	} else {
-		fmt.Printf("已提交下载任务: %s（后台落入默认下载根；断开只停显示，后台继续）\n", seed)
-	}
+	fmt.Printf("已提交下载任务: %s（后台落入默认下载根；断开只停显示，后台继续）\n", seed)
 	// Progress via the unified subscription (snapshot first, then changes).
 	// Request cancellation never cancels the task itself; only explicit
-	// cancel or (embedded) session close does.
+	// cancel does.
 	for {
 		terminal, resync := watchTaskProgress(ctx, client, seed)
 		if terminal != "" {
@@ -562,13 +443,6 @@ func cmdGet(g globalFlags, args []string) int {
 			continue
 		}
 		if ctx.Err() != nil {
-			if sess.Mode == "embedded" {
-				fmt.Fprintln(os.Stderr, "已取消在途工作，有界收尾中…")
-				// Session.Close (deferred) drains with bounds; report
-				// cancelled, not success. The task returns to pending
-				// for resume when stopped by shutdown.
-				return exitCancelled
-			}
 			fmt.Fprintln(os.Stderr, "已断开显示，后台继续（重新 km get 可查询；取消用 km get --cancel）")
 			return exitOK
 		}
@@ -583,8 +457,7 @@ func cmdGet(g globalFlags, args []string) int {
 // watchTaskProgress streams one subscription until a terminal task state,
 // a resync request, a transport failure, or command cancellation.
 // Returns the terminal state ("" when none) and whether resync was requested.
-// Cancellation is reported through ctx and handled by the caller, which
-// keeps the embedded/external Ctrl-C distinction in one place.
+// Cancellation is reported through ctx and handled by the caller.
 func watchTaskProgress(ctx context.Context, client *kmapi.UnifiedClient, seed string) (terminal string, resync bool) {
 	var done string
 	err := client.SubscribeEvents(ctx, []string{kmapi.TopicTask},
@@ -705,14 +578,11 @@ func renderTaskProgress(seed string, task kmapi.Task) string {
 	return ""
 }
 
-// cmdGetCancel only acts on an external daemon. Without one it never starts
-// an embedded daemon just to cancel, never steals the data directory lock,
-// and never adds an implicit cross-process cancel channel.
+// cmdGetCancel sends cancellation to the selected running daemon only.
 func cmdGetCancel(g globalFlags, seed string) int {
 	base, err := session.ResolveBaseURL(g.api, g.dataDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "km:", err)
-		fmt.Fprintln(os.Stderr, "km: 没有外部后台时不抢占数据目录锁；本地执行者通过自身 Ctrl-C 取消")
 		return exitError
 	}
 	if err := session.ValidateAPIURL(base); err != nil {
@@ -731,17 +601,7 @@ func cmdGetCancel(g globalFlags, seed string) int {
 	}
 	if err != nil {
 		if session.IsConnectionFailure(err) {
-			// No daemon to cancel against. Distinguish lock-held from idle.
-			layout, lerr := session.ResolveLayout(g.dataDir)
-			if lerr == nil {
-				if guardErr := session.TryLockHeld(layout.Dir); guardErr {
-					fmt.Fprintln(os.Stderr, "km: 数据目录已有本地进程占用，不抢占，不新增跨进程取消通道；请用该进程的 Ctrl-C 取消")
-				} else {
-					fmt.Fprintln(os.Stderr, "km: 没有运行中的后台可取消（外部不可达，本地无占用）")
-				}
-			}
-			fmt.Fprintln(os.Stderr, "km:", err)
-			return exitError
+			fmt.Fprintln(os.Stderr, "km: 无法取消任务，请先启动 km daemon 或检查 --api 地址")
 		}
 		fmt.Fprintln(os.Stderr, "km:", err)
 		return exitError

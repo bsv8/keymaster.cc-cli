@@ -139,7 +139,7 @@ export function WalletUnlock({ onReady, credential }) {
     }
     return () => { active.current = false; if (input.current) input.current.value = ''; if (credential) credential.password = ''; };
   }, []);
-  return <WalletFrame><h1>钱包已锁定</h1><p>输入 Key 密码解锁后台钱包。更换身份需要先重置钱包。</p><form onSubmit={event => {
+  return <WalletFrame><h1>解锁钱包</h1><p>输入 Key 密码，由 km 解密本机 KeyHold。关闭页面后后台继续运行，重启后台后需要再次解锁。</p><form onSubmit={event => {
     event.preventDefault(); if (pending.current) return;
     const value = input.current.value; input.current.value = ''; void unlock(value);
   }}><label htmlFor="wallet-unlock-password">密码</label><input id="wallet-unlock-password" ref={input} type="password" autoComplete="current-password" autoFocus required disabled={busy} /><p role="alert" className={error ? 'error' : undefined}>{error}</p><button type="submit" disabled={busy}>{busy ? '正在解锁…' : '解锁'}</button></form></WalletFrame>;

@@ -13,15 +13,13 @@ export const PLUGIN_GRAPH = {
       "webUnitId": "apps.web",
       "goUnitId": "apps.daemon",
       "methods": [
-        "connect.deployment.install",
-        "connect.deployment.list",
-        "connect.deployment.start",
-        "connect.deployment.stop",
-        "connect.directory.favorite",
-        "connect.directory.list",
-        "connect.directory.remove",
-        "connect.directory.select",
-        "connect.launch.issue"
+        "connect.files.abort",
+        "connect.files.chunk",
+        "connect.files.finish",
+        "connect.files.prepare",
+        "connect.launch.issue",
+        "connect.launcher.list",
+        "connect.launcher.remove"
       ]
     },
     {
@@ -76,25 +74,6 @@ export const PLUGIN_GRAPH = {
         "tasks.get",
         "tasks.list",
         "tasks.subscribe"
-      ]
-    },
-    {
-      "pluginId": "market",
-      "name": "市场与手工来源",
-      "summary": "市场同步状态、手动刷新与手工来源、待验证项管理",
-      "duties": "负责拉取各市场完整目录并按来源批次提交 Connect 目录（逐 App 结果）、市场配置的登记与移除、手工 URL 验签与 Files 整包验证、待验证项的提交、重试与移除。",
-      "boundary": "正式方法已由 market.daemon 承接；目录数据的唯一写入方是本插件（批次提交），市场拉取与验证复用 Daemon 装配的既有能力。",
-      "data": "市场配置、按来源同步记录、在途批次日志、手工来源与待验证项归属 apps/market-state.json；目录发布资料经批次提交写入 apps/directory.json。",
-      "webUnitId": "market.web",
-      "goUnitId": "market.daemon",
-      "methods": [
-        "connect.market.add",
-        "connect.market.configure",
-        "connect.market.discard",
-        "connect.market.remove",
-        "connect.market.retry",
-        "connect.market.state",
-        "connect.market.sync"
       ]
     },
     {
@@ -171,15 +150,13 @@ export const PLUGIN_GRAPH = {
       "unitId": "apps.daemon",
       "runtime": "go",
       "provides": [
-        "connect.deployment.install",
-        "connect.deployment.list",
-        "connect.deployment.start",
-        "connect.deployment.stop",
-        "connect.directory.favorite",
-        "connect.directory.list",
-        "connect.directory.remove",
-        "connect.directory.select",
-        "connect.launch.issue"
+        "connect.files.abort",
+        "connect.files.chunk",
+        "connect.files.finish",
+        "connect.files.prepare",
+        "connect.launch.issue",
+        "connect.launcher.list",
+        "connect.launcher.remove"
       ],
       "dependencies": []
     },
@@ -258,30 +235,6 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "provides": [
         "download.api"
-      ],
-      "dependencies": []
-    },
-    {
-      "pluginId": "market",
-      "unitId": "market.daemon",
-      "runtime": "go",
-      "provides": [
-        "connect.market.add",
-        "connect.market.configure",
-        "connect.market.discard",
-        "connect.market.remove",
-        "connect.market.retry",
-        "connect.market.state",
-        "connect.market.sync"
-      ],
-      "dependencies": []
-    },
-    {
-      "pluginId": "market",
-      "unitId": "market.web",
-      "runtime": "web",
-      "provides": [
-        "market.api"
       ],
       "dependencies": []
     },
@@ -378,7 +331,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "refreshRoots",
       "file": "web/src/main.jsx",
-      "line": 599,
+      "line": 598,
       "kind": "convenience",
       "via": "refreshCatalog"
     },
@@ -390,7 +343,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "saveDesc",
       "file": "web/src/main.jsx",
-      "line": 157,
+      "line": 156,
       "kind": "convenience",
       "via": "collectorDescribe"
     },
@@ -402,7 +355,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "flush",
       "file": "web/src/main.jsx",
-      "line": 136,
+      "line": 135,
       "kind": "convenience",
       "via": "collectorFlush"
     },
@@ -414,7 +367,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 121,
+      "line": 120,
       "kind": "convenience",
       "via": "collectorHistory"
     },
@@ -426,7 +379,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "retry",
       "file": "web/src/main.jsx",
-      "line": 146,
+      "line": 145,
       "kind": "convenience",
       "via": "collectorRetry"
     },
@@ -438,7 +391,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 119,
+      "line": 118,
       "kind": "convenience",
       "via": "collectorStatus"
     },
@@ -461,7 +414,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "handleCancel",
       "file": "web/src/connect.js",
-      "line": 298,
+      "line": 393,
       "kind": "direct"
     },
     {
@@ -472,7 +425,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "decideApproval",
       "file": "web/src/connect.js",
-      "line": 640,
+      "line": 798,
       "kind": "direct"
     },
     {
@@ -483,7 +436,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "claimPendingApproval",
       "file": "web/src/connect.js",
-      "line": 690,
+      "line": 848,
       "kind": "direct"
     },
     {
@@ -516,7 +469,18 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "useWorkspace",
       "file": "web/src/workspace.jsx",
-      "line": 85,
+      "line": 126,
+      "kind": "direct"
+    },
+    {
+      "method": "connect.apps.list",
+      "pluginId": "protocol",
+      "capability": "protocol.api",
+      "providerUnit": "protocol.daemon",
+      "runtime": "web",
+      "caller": "requestLaunchInner",
+      "file": "web/src/workspace.jsx",
+      "line": 346,
       "kind": "direct"
     },
     {
@@ -531,25 +495,91 @@ export const PLUGIN_GRAPH = {
       "kind": "direct"
     },
     {
-      "method": "connect.deployment.list",
+      "method": "connect.files.abort",
       "pluginId": "apps",
       "capability": "apps.api",
       "providerUnit": "apps.daemon",
       "runtime": "web",
-      "caller": "load",
-      "file": "web/src/overviewApps.jsx",
-      "line": 36,
+      "caller": "releaseUnhosted",
+      "file": "web/src/connect.js",
+      "line": 694,
       "kind": "direct"
     },
     {
-      "method": "connect.directory.list",
+      "method": "connect.files.abort",
       "pluginId": "apps",
       "capability": "apps.api",
       "providerUnit": "apps.daemon",
       "runtime": "web",
-      "caller": "load",
-      "file": "web/src/overviewApps.jsx",
-      "line": 29,
+      "caller": "close",
+      "file": "web/src/workspace.jsx",
+      "line": 51,
+      "kind": "direct"
+    },
+    {
+      "method": "connect.files.abort",
+      "pluginId": "apps",
+      "capability": "apps.api",
+      "providerUnit": "apps.daemon",
+      "runtime": "web",
+      "caller": "launchSandboxView",
+      "file": "web/src/workspace.jsx",
+      "line": 197,
+      "kind": "direct"
+    },
+    {
+      "method": "connect.files.chunk",
+      "pluginId": "apps",
+      "capability": "apps.api",
+      "providerUnit": "apps.daemon",
+      "runtime": "web",
+      "caller": "fetchSandboxResource",
+      "file": "web/src/workspace.jsx",
+      "line": 142,
+      "kind": "binary"
+    },
+    {
+      "method": "connect.files.finish",
+      "pluginId": "apps",
+      "capability": "apps.api",
+      "providerUnit": "apps.daemon",
+      "runtime": "web",
+      "caller": "mountSandbox",
+      "file": "web/src/workspace.jsx",
+      "line": 312,
+      "kind": "direct"
+    },
+    {
+      "method": "connect.files.prepare",
+      "pluginId": "apps",
+      "capability": "apps.api",
+      "providerUnit": "apps.daemon",
+      "runtime": "web",
+      "caller": "launchSandboxView",
+      "file": "web/src/workspace.jsx",
+      "line": 162,
+      "kind": "direct"
+    },
+    {
+      "method": "connect.files.prepare",
+      "pluginId": "apps",
+      "capability": "apps.api",
+      "providerUnit": "apps.daemon",
+      "runtime": "web",
+      "caller": "launchSandboxView",
+      "file": "web/src/workspace.jsx",
+      "line": 164,
+      "kind": "binary"
+    },
+    {
+      "method": "connect.files.prepare",
+      "pluginId": "apps",
+      "capability": "apps.api",
+      "providerUnit": "apps.daemon",
+      "runtime": "web",
+      "caller": "launchSandboxView",
+      "file": "web/src/workspace.jsx",
+      "line": 165,
       "kind": "direct"
     },
     {
@@ -560,7 +590,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "pages",
       "file": "web/src/appMarket.jsx",
-      "line": 108,
+      "line": 113,
       "kind": "convenience",
       "via": "historyList"
     },
@@ -572,7 +602,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "off",
       "file": "web/src/appMarket.jsx",
-      "line": 123,
+      "line": 128,
       "kind": "convenience",
       "via": "historyList"
     },
@@ -597,6 +627,17 @@ export const PLUGIN_GRAPH = {
       "caller": "issueLaunchToken",
       "file": "web/src/connect.js",
       "line": 172,
+      "kind": "direct"
+    },
+    {
+      "method": "connect.launcher.list",
+      "pluginId": "apps",
+      "capability": "apps.api",
+      "providerUnit": "apps.daemon",
+      "runtime": "web",
+      "caller": "load",
+      "file": "web/src/overviewApps.jsx",
+      "line": 27,
       "kind": "direct"
     },
     {
@@ -629,7 +670,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "handleRequest",
       "file": "web/src/connect.js",
-      "line": 479,
+      "line": 596,
       "kind": "binary"
     },
     {
@@ -640,7 +681,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "handleRequest",
       "file": "web/src/connect.js",
-      "line": 505,
+      "line": 623,
       "kind": "binary"
     },
     {
@@ -651,7 +692,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "handleRequest",
       "file": "web/src/connect.js",
-      "line": 544,
+      "line": 669,
       "kind": "binary"
     },
     {
@@ -662,7 +703,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "claimPendingApproval",
       "file": "web/src/connect.js",
-      "line": 698,
+      "line": 856,
       "kind": "binary"
     },
     {
@@ -673,7 +714,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "browse",
       "file": "web/src/main.jsx",
-      "line": 63,
+      "line": 62,
       "kind": "convenience",
       "via": "browse"
     },
@@ -685,7 +726,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 513,
+      "line": 512,
       "kind": "convenience",
       "via": "listFiles"
     },
@@ -697,7 +738,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 507,
+      "line": 506,
       "kind": "convenience",
       "via": "info"
     },
@@ -720,7 +761,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "addRootPath",
       "file": "web/src/main.jsx",
-      "line": 565,
+      "line": 564,
       "kind": "convenience",
       "via": "addRoot"
     },
@@ -732,7 +773,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 510,
+      "line": 509,
       "kind": "convenience",
       "via": "listRoots"
     },
@@ -744,7 +785,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "removeRoot",
       "file": "web/src/main.jsx",
-      "line": 590,
+      "line": 589,
       "kind": "convenience",
       "via": "removeRoot"
     },
@@ -756,7 +797,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "setDefault",
       "file": "web/src/main.jsx",
-      "line": 581,
+      "line": 580,
       "kind": "convenience",
       "via": "setDefaultRoot"
     },
@@ -790,7 +831,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 237,
+      "line": 236,
       "kind": "convenience",
       "via": "getSettings"
     },
@@ -802,7 +843,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 519,
+      "line": 518,
       "kind": "convenience",
       "via": "getSettings"
     },
@@ -814,7 +855,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/workspace.jsx",
-      "line": 53,
+      "line": 70,
       "kind": "convenience",
       "via": "getSettings"
     },
@@ -826,7 +867,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "reset",
       "file": "web/src/main.jsx",
-      "line": 308,
+      "line": 307,
       "kind": "convenience",
       "via": "resetSettings"
     },
@@ -838,7 +879,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "save",
       "file": "web/src/main.jsx",
-      "line": 268,
+      "line": 267,
       "kind": "convenience",
       "via": "updateSettings"
     },
@@ -862,7 +903,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 500,
+      "line": 499,
       "kind": "convenience",
       "via": "status"
     },
@@ -874,7 +915,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "cancelTask",
       "file": "web/src/main.jsx",
-      "line": 553,
+      "line": 552,
       "kind": "convenience",
       "via": "cancelTask"
     },
@@ -886,7 +927,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "submitTask",
       "file": "web/src/main.jsx",
-      "line": 543,
+      "line": 542,
       "kind": "convenience",
       "via": "createTask"
     },
@@ -898,7 +939,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 516,
+      "line": 515,
       "kind": "convenience",
       "via": "listTasks"
     },
@@ -935,7 +976,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 58,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 445,
+      "implLine": 449,
       "runtime": "go"
     },
     {
@@ -946,7 +987,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_collector.go",
       "regLine": 30,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 579,
+      "implLine": 583,
       "runtime": "go"
     },
     {
@@ -957,7 +998,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_collector.go",
       "regLine": 22,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 563,
+      "implLine": 567,
       "runtime": "go"
     },
     {
@@ -968,7 +1009,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_collector.go",
       "regLine": 38,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 592,
+      "implLine": 596,
       "runtime": "go"
     },
     {
@@ -979,7 +1020,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_collector.go",
       "regLine": 18,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 556,
+      "implLine": 560,
       "runtime": "go"
     },
     {
@@ -990,7 +1031,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_collector.go",
       "regLine": 42,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 599,
+      "implLine": 603,
       "runtime": "go"
     },
     {
@@ -1001,7 +1042,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_collector.go",
       "regLine": 14,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 549,
+      "implLine": 553,
       "runtime": "go"
     },
     {
@@ -1012,7 +1053,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_protocol.go",
       "regLine": 34,
       "implFile": "internal/daemon/dispatch_connect.go",
-      "implLine": 140,
+      "implLine": 160,
       "runtime": "go"
     },
     {
@@ -1023,7 +1064,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_protocol.go",
       "regLine": 14,
       "implFile": "internal/daemon/dispatch_connect.go",
-      "implLine": 50,
+      "implLine": 70,
       "runtime": "go"
     },
     {
@@ -1045,7 +1086,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_protocol.go",
       "regLine": 22,
       "implFile": "internal/daemon/dispatch_connect.go",
-      "implLine": 89,
+      "implLine": 109,
       "runtime": "go"
     },
     {
@@ -1056,7 +1097,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_protocol.go",
       "regLine": 26,
       "implFile": "internal/daemon/dispatch_connect.go",
-      "implLine": 109,
+      "implLine": 129,
       "runtime": "go"
     },
     {
@@ -1067,7 +1108,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_protocol.go",
       "regLine": 18,
       "implFile": "internal/daemon/dispatch_connect.go",
-      "implLine": 65,
+      "implLine": 85,
       "runtime": "go"
     },
     {
@@ -1078,95 +1119,51 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_protocol.go",
       "regLine": 74,
       "implFile": "internal/daemon/dispatch_connect_apps.go",
-      "implLine": 310,
+      "implLine": 304,
       "runtime": "go"
     },
     {
-      "method": "connect.deployment.install",
+      "method": "connect.files.abort",
       "pluginId": "apps",
       "unitId": "apps.daemon",
-      "handler": "opConnectDeploymentInstall",
+      "handler": "opConnectFilesAbort",
       "regFile": "internal/daemon/plugin_apps.go",
-      "regLine": 50,
-      "implFile": "internal/daemon/dispatch_connect_deployment.go",
-      "implLine": 136,
+      "regLine": 56,
+      "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+      "implLine": 725,
       "runtime": "go"
     },
     {
-      "method": "connect.deployment.list",
+      "method": "connect.files.chunk",
       "pluginId": "apps",
       "unitId": "apps.daemon",
-      "handler": "opConnectDeploymentList",
+      "handler": "opConnectFilesChunk",
       "regFile": "internal/daemon/plugin_apps.go",
-      "regLine": 74,
-      "implFile": "internal/daemon/dispatch_connect_deployment.go",
-      "implLine": 180,
+      "regLine": 41,
+      "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+      "implLine": 663,
       "runtime": "go"
     },
     {
-      "method": "connect.deployment.start",
+      "method": "connect.files.finish",
       "pluginId": "apps",
       "unitId": "apps.daemon",
-      "handler": "opConnectDeploymentStart",
+      "handler": "opConnectFilesFinish",
       "regFile": "internal/daemon/plugin_apps.go",
-      "regLine": 58,
-      "implFile": "internal/daemon/dispatch_connect_deployment.go",
-      "implLine": 151,
+      "regLine": 48,
+      "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+      "implLine": 687,
       "runtime": "go"
     },
     {
-      "method": "connect.deployment.stop",
+      "method": "connect.files.prepare",
       "pluginId": "apps",
       "unitId": "apps.daemon",
-      "handler": "opConnectDeploymentStop",
-      "regFile": "internal/daemon/plugin_apps.go",
-      "regLine": 66,
-      "implFile": "internal/daemon/dispatch_connect_deployment.go",
-      "implLine": 171,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.directory.favorite",
-      "pluginId": "apps",
-      "unitId": "apps.daemon",
-      "handler": "opConnectDirectoryFavorite",
+      "handler": "opConnectFilesPrepare",
       "regFile": "internal/daemon/plugin_apps.go",
       "regLine": 34,
-      "implFile": "internal/daemon/dispatch_connect_directory.go",
-      "implLine": 52,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.directory.list",
-      "pluginId": "apps",
-      "unitId": "apps.daemon",
-      "handler": "opConnectDirectoryList",
-      "regFile": "internal/daemon/plugin_apps.go",
-      "regLine": 22,
-      "implFile": "internal/daemon/dispatch_connect_directory.go",
-      "implLine": 13,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.directory.remove",
-      "pluginId": "apps",
-      "unitId": "apps.daemon",
-      "handler": "opConnectDirectoryRemove",
-      "regFile": "internal/daemon/plugin_apps.go",
-      "regLine": 26,
-      "implFile": "internal/daemon/dispatch_connect_directory.go",
-      "implLine": 38,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.directory.select",
-      "pluginId": "apps",
-      "unitId": "apps.daemon",
-      "handler": "opConnectDirectorySelect",
-      "regFile": "internal/daemon/plugin_apps.go",
-      "regLine": 42,
-      "implFile": "internal/daemon/dispatch_connect_directory.go",
-      "implLine": 63,
+      "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+      "implLine": 616,
       "runtime": "go"
     },
     {
@@ -1188,84 +1185,29 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_apps.go",
       "regLine": 14,
       "implFile": "internal/daemon/dispatch_connect.go",
-      "implLine": 761,
+      "implLine": 832,
       "runtime": "go"
     },
     {
-      "method": "connect.market.add",
-      "pluginId": "market",
-      "unitId": "market.daemon",
-      "handler": "opConnectMarketAdd",
-      "regFile": "internal/daemon/plugin_market.go",
-      "regLine": 43,
-      "implFile": "internal/daemon/dispatch_market.go",
-      "implLine": 70,
+      "method": "connect.launcher.list",
+      "pluginId": "apps",
+      "unitId": "apps.daemon",
+      "handler": "opConnectLauncherList",
+      "regFile": "internal/daemon/plugin_apps.go",
+      "regLine": 22,
+      "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+      "implLine": 733,
       "runtime": "go"
     },
     {
-      "method": "connect.market.configure",
-      "pluginId": "market",
-      "unitId": "market.daemon",
-      "handler": "opConnectMarketConfigure",
-      "regFile": "internal/daemon/plugin_market.go",
-      "regLine": 27,
-      "implFile": "internal/daemon/dispatch_market.go",
-      "implLine": 49,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.market.discard",
-      "pluginId": "market",
-      "unitId": "market.daemon",
-      "handler": "opConnectMarketDiscard",
-      "regFile": "internal/daemon/plugin_market.go",
-      "regLine": 35,
-      "implFile": "internal/daemon/dispatch_market.go",
-      "implLine": 59,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.market.remove",
-      "pluginId": "market",
-      "unitId": "market.daemon",
-      "handler": "opConnectMarketRemove",
-      "regFile": "internal/daemon/plugin_market.go",
-      "regLine": 51,
-      "implFile": "internal/daemon/dispatch_market.go",
-      "implLine": 84,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.market.retry",
-      "pluginId": "market",
-      "unitId": "market.daemon",
-      "handler": "opConnectMarketRetry",
-      "regFile": "internal/daemon/plugin_market.go",
-      "regLine": 59,
-      "implFile": "internal/daemon/dispatch_market.go",
-      "implLine": 95,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.market.state",
-      "pluginId": "market",
-      "unitId": "market.daemon",
-      "handler": "opConnectMarketState",
-      "regFile": "internal/daemon/plugin_market.go",
-      "regLine": 15,
-      "implFile": "internal/daemon/dispatch_market.go",
-      "implLine": 19,
-      "runtime": "go"
-    },
-    {
-      "method": "connect.market.sync",
-      "pluginId": "market",
-      "unitId": "market.daemon",
-      "handler": "opConnectMarketSync",
-      "regFile": "internal/daemon/plugin_market.go",
-      "regLine": 19,
-      "implFile": "internal/daemon/dispatch_market.go",
-      "implLine": 29,
+      "method": "connect.launcher.remove",
+      "pluginId": "apps",
+      "unitId": "apps.daemon",
+      "handler": "opConnectLauncherRemove",
+      "regFile": "internal/daemon/plugin_apps.go",
+      "regLine": 26,
+      "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+      "implLine": 819,
       "runtime": "go"
     },
     {
@@ -1298,7 +1240,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_protocol.go",
       "regLine": 42,
       "implFile": "internal/daemon/dispatch_connect.go",
-      "implLine": 399,
+      "implLine": 410,
       "runtime": "go"
     },
     {
@@ -1309,7 +1251,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_background.go",
       "regLine": 55,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 776,
+      "implLine": 780,
       "runtime": "go"
     },
     {
@@ -1320,7 +1262,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 50,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 430,
+      "implLine": 434,
       "runtime": "go"
     },
     {
@@ -1331,7 +1273,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 46,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 389,
+      "implLine": 393,
       "runtime": "go"
     },
     {
@@ -1342,7 +1284,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_vault.go",
       "regLine": 18,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 169,
+      "implLine": 173,
       "runtime": "go"
     },
     {
@@ -1364,7 +1306,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 76,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 634,
+      "implLine": 638,
       "runtime": "go"
     },
     {
@@ -1375,7 +1317,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 92,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 695,
+      "implLine": 699,
       "runtime": "go"
     },
     {
@@ -1386,7 +1328,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 68,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 606,
+      "implLine": 610,
       "runtime": "go"
     },
     {
@@ -1397,7 +1339,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 84,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 678,
+      "implLine": 682,
       "runtime": "go"
     },
     {
@@ -1408,7 +1350,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 22,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 247,
+      "implLine": 251,
       "runtime": "go"
     },
     {
@@ -1419,7 +1361,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 18,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 221,
+      "implLine": 225,
       "runtime": "go"
     },
     {
@@ -1430,7 +1372,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 30,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 295,
+      "implLine": 299,
       "runtime": "go"
     },
     {
@@ -1441,7 +1383,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_sell.go",
       "regLine": 38,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 351,
+      "implLine": 355,
       "runtime": "go"
     },
     {
@@ -1452,7 +1394,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_background.go",
       "regLine": 14,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 464,
+      "implLine": 468,
       "runtime": "go"
     },
     {
@@ -1463,7 +1405,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_background.go",
       "regLine": 47,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 522,
+      "implLine": 526,
       "runtime": "go"
     },
     {
@@ -1474,7 +1416,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_background.go",
       "regLine": 39,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 475,
+      "implLine": 479,
       "runtime": "go"
     },
     {
@@ -1485,7 +1427,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_vault.go",
       "regLine": 14,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 140,
+      "implLine": 139,
       "runtime": "go"
     },
     {
@@ -1496,7 +1438,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_download.go",
       "regLine": 34,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 762,
+      "implLine": 766,
       "runtime": "go"
     },
     {
@@ -1507,7 +1449,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_download.go",
       "regLine": 18,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 722,
+      "implLine": 726,
       "runtime": "go"
     },
     {
@@ -1518,7 +1460,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_download.go",
       "regLine": 26,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 743,
+      "implLine": 747,
       "runtime": "go"
     },
     {
@@ -1529,7 +1471,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_download.go",
       "regLine": 14,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 715,
+      "implLine": 719,
       "runtime": "go"
     },
     {
@@ -1540,7 +1482,7 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_download.go",
       "regLine": 42,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 743,
+      "implLine": 747,
       "runtime": "go"
     },
     {
@@ -1573,11 +1515,137 @@ export const PLUGIN_GRAPH = {
       "regFile": "internal/daemon/plugin_vault.go",
       "regLine": 22,
       "implFile": "internal/daemon/dispatch.go",
-      "implLine": 201,
+      "implLine": 205,
       "runtime": "go"
     }
   ],
   "goCalls": [
+    {
+      "callerHandler": "abortSandboxesByApp",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 802,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxesByApp",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 809,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxesByApp",
+      "callerPluginId": "",
+      "callee": "d.abortSandboxInstance",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 811,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 380,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 398,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.AuthStore",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 402,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.SerializedAuthChange",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 406,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.AuthStore",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 407,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 408,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 410,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 415,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 417,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.rejectPaymentByApproval",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 420,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "abortSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 424,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
     {
       "callerHandler": "acquireSupplier",
       "callerPluginId": "",
@@ -1646,7 +1714,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.guard",
       "file": "internal/daemon/daemon.go",
-      "line": 649,
+      "line": 615,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -1655,34 +1723,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.recoverPanic",
       "file": "internal/daemon/daemon.go",
-      "line": 649,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "appHasUsage",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.AuthStore",
-      "file": "internal/daemon/market_manager.go",
-      "line": 51,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "appHasUsage",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Permissions",
-      "file": "internal/daemon/market_manager.go",
-      "line": 56,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "appHasUsage",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.History",
-      "file": "internal/daemon/market_manager.go",
-      "line": 61,
+      "line": 615,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -1698,7 +1739,7 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "appsAPIPlugin",
       "callerPluginId": "",
-      "callee": "d.opConnectDirectoryList",
+      "callee": "d.opConnectLauncherList",
       "file": "internal/daemon/plugin_apps.go",
       "line": 23,
       "kind": "direct",
@@ -1707,7 +1748,7 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "appsAPIPlugin",
       "callerPluginId": "",
-      "callee": "d.opConnectDirectoryRemove",
+      "callee": "d.opConnectLauncherRemove",
       "file": "internal/daemon/plugin_apps.go",
       "line": 31,
       "kind": "direct",
@@ -1716,7 +1757,7 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "appsAPIPlugin",
       "callerPluginId": "",
-      "callee": "d.opConnectDirectoryFavorite",
+      "callee": "d.opConnectFilesPrepare",
       "file": "internal/daemon/plugin_apps.go",
       "line": 39,
       "kind": "direct",
@@ -1725,45 +1766,27 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "appsAPIPlugin",
       "callerPluginId": "",
-      "callee": "d.opConnectDirectorySelect",
+      "callee": "d.opConnectFilesChunk",
       "file": "internal/daemon/plugin_apps.go",
-      "line": 47,
+      "line": 46,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "appsAPIPlugin",
       "callerPluginId": "",
-      "callee": "d.opConnectDeploymentInstall",
+      "callee": "d.opConnectFilesFinish",
       "file": "internal/daemon/plugin_apps.go",
-      "line": 55,
+      "line": 53,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "appsAPIPlugin",
       "callerPluginId": "",
-      "callee": "d.opConnectDeploymentStart",
+      "callee": "d.opConnectFilesAbort",
       "file": "internal/daemon/plugin_apps.go",
-      "line": 63,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "appsAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectDeploymentStop",
-      "file": "internal/daemon/plugin_apps.go",
-      "line": 71,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "appsAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectDeploymentList",
-      "file": "internal/daemon/plugin_apps.go",
-      "line": 75,
+      "line": 61,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2092,11 +2115,74 @@ export const PLUGIN_GRAPH = {
       "ownership": "daemon-shared-unconsolidated"
     },
     {
+      "callerHandler": "checkURLLoginAllowedLocked",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 332,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "checkURLLoginAllowedLocked",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.AuthStore",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 336,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "claimApprovalExecution",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Lock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1357,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "claimApprovalExecution",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1358,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "claimApprovalExecution",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1359,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "claimApprovalExecution",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Payments",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1364,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "claimApprovalExecution",
+      "callerPluginId": "",
+      "callee": "d.deleteHeld",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1366,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
       "callerHandler": "close",
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 370,
+      "line": 361,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2105,7 +2191,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 374,
+      "line": 365,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2114,16 +2200,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.stopDispatchAccepting",
       "file": "internal/daemon/daemon.go",
-      "line": 377,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "close",
-      "callerPluginId": "",
-      "callee": "d.deployments.Close",
-      "file": "internal/daemon/daemon.go",
-      "line": 379,
+      "line": 368,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2132,7 +2209,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.startMu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 383,
+      "line": 371,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2141,7 +2218,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.startMu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 386,
+      "line": 374,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2150,7 +2227,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.stopPaymentRetry",
       "file": "internal/daemon/daemon.go",
-      "line": 391,
+      "line": 379,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2159,7 +2236,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.watchWg.Wait",
       "file": "internal/daemon/daemon.go",
-      "line": 395,
+      "line": 383,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2168,7 +2245,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.wsMu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 409,
+      "line": 397,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2177,7 +2254,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.wsMu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 415,
+      "line": 403,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2186,7 +2263,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.waitDispatchDrain",
       "file": "internal/daemon/daemon.go",
-      "line": 420,
+      "line": 408,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2195,7 +2272,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.plugins.Close",
       "file": "internal/daemon/daemon.go",
-      "line": 423,
+      "line": 411,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2204,7 +2281,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.tasks.stopAllAndWait",
       "file": "internal/daemon/daemon.go",
-      "line": 427,
+      "line": 415,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2213,7 +2290,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.waitSeller",
       "file": "internal/daemon/daemon.go",
-      "line": 432,
+      "line": 420,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2222,25 +2299,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.collectors.stop",
       "file": "internal/daemon/daemon.go",
-      "line": 436,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "close",
-      "callerPluginId": "",
-      "callee": "d.marketCancel",
-      "file": "internal/daemon/daemon.go",
-      "line": 447,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "close",
-      "callerPluginId": "",
-      "callee": "d.market.Wait",
-      "file": "internal/daemon/daemon.go",
-      "line": 453,
+      "line": 424,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2249,7 +2308,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.events.Close",
       "file": "internal/daemon/daemon.go",
-      "line": 463,
+      "line": 434,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2258,7 +2317,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.roots.closeAll",
       "file": "internal/daemon/daemon.go",
-      "line": 466,
+      "line": 437,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2267,7 +2326,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.db.Close",
       "file": "internal/daemon/daemon.go",
-      "line": 469,
+      "line": 440,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2276,7 +2335,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 472,
+      "line": 443,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2285,7 +2344,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 473,
+      "line": 444,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2294,7 +2353,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.releaseFunding",
       "file": "internal/daemon/daemon.go",
-      "line": 475,
+      "line": 446,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2303,7 +2362,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.lockGuard.Release",
       "file": "internal/daemon/daemon.go",
-      "line": 485,
+      "line": 456,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2312,7 +2371,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.closeOnce.Do",
       "file": "internal/daemon/daemon.go",
-      "line": 357,
+      "line": 348,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2321,7 +2380,34 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.close",
       "file": "internal/daemon/daemon.go",
-      "line": 360,
+      "line": 351,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "closeWorkspaceSandboxes",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 365,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "closeWorkspaceSandboxes",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 372,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "closeWorkspaceSandboxes",
+      "callerPluginId": "",
+      "callee": "d.abortSandboxInstance",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 374,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2591,7 +2677,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1002,
+      "line": 1019,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2600,25 +2686,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1006,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "convergePaymentNotSigned",
-      "callerPluginId": "",
-      "callee": "d.deleteHeld",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1007,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "convergePaymentNotSigned",
-      "callerPluginId": "",
-      "callee": "d.deleteHeld",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1015,
+      "line": 1020,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2632,11 +2700,38 @@ export const PLUGIN_GRAPH = {
       "ownership": "daemon-shared-unconsolidated"
     },
     {
+      "callerHandler": "currentWalletIdentity",
+      "callerPluginId": "",
+      "callee": "d.store.Snapshot",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 112,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "currentWalletIdentity",
+      "callerPluginId": "",
+      "callee": "d.mu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 116,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "currentWalletIdentity",
+      "callerPluginId": "",
+      "callee": "d.mu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 118,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
       "callerHandler": "deleteHeld",
       "callerPluginId": "",
       "callee": "d.paymentsMu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 169,
+      "line": 162,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2645,43 +2740,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentsMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 170,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "deploymentAccess",
-      "callerPluginId": "",
-      "callee": "d.needInit",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 92,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "deploymentAccess",
-      "callerPluginId": "",
-      "callee": "d.needRunning",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 95,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "deploymentAccess",
-      "callerPluginId": "",
-      "callee": "d.needUnlocked",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 98,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "deploymentGeneration",
-      "callerPluginId": "",
-      "callee": "d.deployments.Identity",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 212,
+      "line": 163,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2735,7 +2794,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 124,
+      "line": 123,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2744,7 +2803,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.plugins.Call",
       "file": "internal/daemon/dispatch.go",
-      "line": 129,
+      "line": 128,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2797,8 +2856,8 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "downloadDeploymentFile",
       "callerPluginId": "",
       "callee": "d.ensureTask",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 15,
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 24,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2807,7 +2866,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 41,
+      "line": 43,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2816,7 +2875,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 42,
+      "line": 44,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -2825,7 +2884,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.retryPaymentWrites",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 51,
+      "line": 53,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "ensureBuiltinApps",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 469,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3032,7 +3100,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.execIdentityGet",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 177,
+      "line": 281,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3041,7 +3109,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.execIntentSign",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 185,
+      "line": 289,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3050,7 +3118,43 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.execCipherApproved",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 193,
+      "line": 297,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execApprovedBusiness",
+      "callerPluginId": "",
+      "callee": "d.execMsFileImportApproved",
+      "file": "internal/daemon/dispatch_connect_business.go",
+      "line": 305,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execAppsLaunch",
+      "callerPluginId": "",
+      "callee": "d.sandboxManifestRaw",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 896,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execAppsLaunch",
+      "callerPluginId": "",
+      "callee": "d.prepareSandbox",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 905,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execAppsLaunch",
+      "callerPluginId": "",
+      "callee": "d.waitSandboxRunning",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 913,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3059,7 +3163,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.validateConnectAuth",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 149,
+      "line": 155,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3068,7 +3172,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.execConnectCipher",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 161,
+      "line": 167,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3077,7 +3181,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isInitialized",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1178,
+      "line": 1286,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3086,7 +3190,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isStopping",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1181,
+      "line": 1289,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3095,7 +3199,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1184,
+      "line": 1292,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3104,7 +3208,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1189,
+      "line": 1297,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3113,104 +3217,14 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1193,
+      "line": 1301,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execConnectLaunch",
       "callerPluginId": "",
-      "callee": "d.connectMgr.LaunchStore",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 855,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.isInitialized",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 866,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.isStopping",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 869,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.mu.Lock",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 872,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.mu.Unlock",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 876,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.store.Snapshot",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 885,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Generation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 889,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.createActivitySession",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 899,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.beginActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 903,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.updateActivitySession",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 905,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.finishActivityStamp",
+      "callee": "d.appDeleteMu.Lock",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 919,
       "kind": "direct",
@@ -3219,7 +3233,7 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "execConnectLaunch",
       "callerPluginId": "",
-      "callee": "d.updateActivitySession",
+      "callee": "d.appDeleteMu.Unlock",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 920,
       "kind": "direct",
@@ -3228,27 +3242,54 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "execConnectLaunch",
       "callerPluginId": "",
-      "callee": "d.finishActivityStamp",
+      "callee": "d.connectMgr.LaunchStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 927,
+      "line": 921,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execConnectLaunch",
       "callerPluginId": "",
-      "callee": "d.verifiedConnectSource",
+      "callee": "d.isInitialized",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 941,
+      "line": 932,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execConnectLaunch",
       "callerPluginId": "",
-      "callee": "d.deploymentGeneration",
+      "callee": "d.isStopping",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 948,
+      "line": 935,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.mu.Lock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 938,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.mu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 942,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.store.Snapshot",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 951,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3257,43 +3298,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 954,
+      "line": 955,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execConnectLaunch",
       "callerPluginId": "",
-      "callee": "d.connectMgr.Permissions",
+      "callee": "d.createActivitySession",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 960,
+      "line": 965,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execConnectLaunch",
       "callerPluginId": "",
-      "callee": "d.connectMgr.Directory",
+      "callee": "d.beginActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 964,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.saveConnectAuth",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 992,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectLaunch",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.History",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 996,
+      "line": 969,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3302,7 +3325,151 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.updateActivitySession",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1001,
+      "line": 971,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.finishActivityStamp",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 985,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.updateActivitySession",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 986,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.finishActivityStamp",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 993,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.verifiedConnectSource",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1007,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1014,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1017,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Generation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1028,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1056,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.checkURLLoginAllowedLocked",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1057,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1058,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.saveConnectAuth",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1061,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1062,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.recordLaunchSuccess",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1072,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.AuthStore",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1073,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.History",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1078,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectLaunch",
+      "callerPluginId": "",
+      "callee": "d.updateActivitySession",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1083,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3311,7 +3478,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.markActivityLoginProof",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1012,
+      "line": 1094,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3320,16 +3487,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1016,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execConnectMethod",
-      "callerPluginId": "",
-      "callee": "d.execPaymentApproved",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 1044,
+      "line": 1098,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3338,7 +3496,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.execIdentityGet",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1046,
+      "line": 1126,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3347,7 +3505,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.execIntentSign",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1048,
+      "line": 1128,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3356,7 +3514,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.execCipherApproved",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1050,
+      "line": 1130,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.execMsFileImportApproved",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1132,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3365,7 +3532,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isInitialized",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1052,
+      "line": 1134,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3374,7 +3541,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isStopping",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1055,
+      "line": 1137,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3383,7 +3550,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1058,
+      "line": 1140,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3392,7 +3559,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1067,
+      "line": 1149,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3401,16 +3568,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1070,
+      "line": 1152,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execConnectMethod",
       "callerPluginId": "",
-      "callee": "d.deployments.Identity",
+      "callee": "d.sandboxInstanceByID",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1089,
+      "line": 1171,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3419,25 +3586,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.verifiedConnectSource",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1095,
+      "line": 1176,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execConnectMethod",
       "callerPluginId": "",
-      "callee": "d.connectMgr.Permissions",
+      "callee": "d.connectMgr.LaunchHistory",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1105,
+      "line": 1183,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execConnectMethod",
       "callerPluginId": "",
-      "callee": "d.connectMgr.Directory",
+      "callee": "d.connectMgr.LaunchHistory",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1109,
+      "line": 1186,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3446,7 +3613,61 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1115,
+      "line": 1192,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Lock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1210,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1211,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1212,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1216,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.checkURLLoginAllowedLocked",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1217,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1218,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3455,7 +3676,52 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.saveConnectAuth",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1132,
+      "line": 1221,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1222,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.saveConnectAuth",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1226,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.builtinHintForVerifiedEntry",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1237,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.recordLaunchSuccess",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1238,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execConnectMethod",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.AuthStore",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1239,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3464,7 +3730,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isInitialized",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 17,
+      "line": 23,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3473,7 +3739,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isStopping",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 20,
+      "line": 26,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3482,7 +3748,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.validateConnectAuth",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 24,
+      "line": 30,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3491,7 +3757,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 39,
+      "line": 45,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3500,7 +3766,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 43,
+      "line": 49,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3509,7 +3775,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 47,
+      "line": 53,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3518,7 +3784,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.recheckAuthLive",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 57,
+      "line": 63,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3526,24 +3792,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "execIntentSign",
       "callerPluginId": "",
       "callee": "d.isInitialized",
-      "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 78,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execIntentSign",
-      "callerPluginId": "",
-      "callee": "d.isStopping",
-      "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 81,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execIntentSign",
-      "callerPluginId": "",
-      "callee": "d.validateConnectAuth",
       "file": "internal/daemon/dispatch_connect_business.go",
       "line": 84,
       "kind": "direct",
@@ -3552,9 +3800,27 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "execIntentSign",
       "callerPluginId": "",
+      "callee": "d.isStopping",
+      "file": "internal/daemon/dispatch_connect_business.go",
+      "line": 87,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execIntentSign",
+      "callerPluginId": "",
+      "callee": "d.validateConnectAuth",
+      "file": "internal/daemon/dispatch_connect_business.go",
+      "line": 90,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execIntentSign",
+      "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 106,
+      "line": 112,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3563,7 +3829,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 110,
+      "line": 116,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3572,7 +3838,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 114,
+      "line": 120,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3581,16 +3847,43 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.recheckAuthLive",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 124,
+      "line": 130,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
-      "callerHandler": "execPaymentApproved",
+      "callerHandler": "execMsFileImport",
       "callerPluginId": "",
-      "callee": "d.connectMgr.Payments",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 869,
+      "callee": "d.store.Snapshot",
+      "file": "internal/daemon/dispatch_connect_business.go",
+      "line": 210,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execMsFileImportApproved",
+      "callerPluginId": "",
+      "callee": "d.validateConnectAuth",
+      "file": "internal/daemon/dispatch_connect_business.go",
+      "line": 172,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execMsFileImportApproved",
+      "callerPluginId": "",
+      "callee": "d.recheckAuthLive",
+      "file": "internal/daemon/dispatch_connect_business.go",
+      "line": 179,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execMsFileImportApproved",
+      "callerPluginId": "",
+      "callee": "d.execMsFileImport",
+      "file": "internal/daemon/dispatch_connect_business.go",
+      "line": 182,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3599,7 +3892,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.validatePaymentAuth",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 876,
+      "line": 882,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3608,16 +3901,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.convergePaymentNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 878,
+      "line": 884,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execPaymentApproved",
       "callerPluginId": "",
-      "callee": "d.convergePaymentNotSigned",
+      "callee": "d.paymentResultFromRecord",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 889,
+      "line": 890,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3633,9 +3926,9 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "execPaymentApproved",
       "callerPluginId": "",
-      "callee": "d.getHeld",
+      "callee": "d.convergePaymentNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 902,
+      "line": 901,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3644,16 +3937,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.convergePaymentNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 904,
+      "line": 909,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "execPaymentApproved",
       "callerPluginId": "",
-      "callee": "d.recheckAuthLive",
+      "callee": "d.recheckQuoteAtExecution",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 912,
+      "line": 915,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3661,15 +3954,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "execPaymentApproved",
       "callerPluginId": "",
       "callee": "d.convergePaymentNotSigned",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 913,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execPaymentApproved",
-      "callerPluginId": "",
-      "callee": "d.signPreparedPayment",
       "file": "internal/daemon/dispatch_connect_payment.go",
       "line": 916,
       "kind": "direct",
@@ -3678,9 +3962,27 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "execPaymentApproved",
       "callerPluginId": "",
+      "callee": "d.recheckAuthLive",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 921,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
       "callee": "d.convergePaymentNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 918,
+      "line": 922,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.signPreparedPayment",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 925,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3689,7 +3991,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 927,
+      "line": 936,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3698,7 +4000,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 928,
+      "line": 937,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3707,25 +4009,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.convergePaymentNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 929,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execPaymentApproved",
-      "callerPluginId": "",
-      "callee": "d.convergePaymentNotSigned",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 932,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "execPaymentApproved",
-      "callerPluginId": "",
-      "callee": "d.deleteHeld",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 944,
+      "line": 943,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3750,9 +4034,18 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "execPaymentApproved",
       "callerPluginId": "",
-      "callee": "d.connectMgr.Payments",
+      "callee": "d.convergePaymentNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 956,
+      "line": 954,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.convergePaymentNotSigned",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 957,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3761,7 +4054,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 974,
+      "line": 975,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3777,9 +4070,90 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "execPaymentApproved",
       "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 977,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
       "line": 979,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 980,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 985,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Payments",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 997,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.enqueuePaymentWrite",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 999,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 1000,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Payments",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 1002,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 1003,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "execPaymentApproved",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 1008,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3892,11 +4266,20 @@ export const PLUGIN_GRAPH = {
       "ownership": "daemon-shared-unconsolidated"
     },
     {
+      "callerHandler": "existingPaymentResult",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 241,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
       "callerHandler": "failClaimedNotSigned",
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 726,
+      "line": 649,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3905,7 +4288,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 727,
+      "line": 650,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3914,7 +4297,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 730,
+      "line": 653,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "failClaimedNotSigned",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 654,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "failClaimedNotSigned",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 662,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -3933,6 +4334,15 @@ export const PLUGIN_GRAPH = {
       "callee": "d.collectors.feed",
       "file": "internal/daemon/collectors.go",
       "line": 196,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "fetchSandboxFile",
+      "callerPluginId": "",
+      "callee": "d.downloadDeploymentFile",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 126,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4047,15 +4457,6 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "finishOpen",
       "callerPluginId": "",
-      "callee": "d.marketAPIPlugin",
-      "file": "internal/daemon/plugins.go",
-      "line": 90,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "finishOpen",
-      "callerPluginId": "",
       "callee": "d.protocolAPIPlugin",
       "file": "internal/daemon/plugins.go",
       "line": 90,
@@ -4076,7 +4477,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentsMu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 153,
+      "line": 146,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4085,7 +4486,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentsMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 154,
+      "line": 147,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4198,29 +4599,11 @@ export const PLUGIN_GRAPH = {
       "ownership": "daemon-shared-unconsolidated"
     },
     {
-      "callerHandler": "heldPayments",
-      "callerPluginId": "",
-      "callee": "d.paymentsMu.Lock",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 144,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "heldPayments",
-      "callerPluginId": "",
-      "callee": "d.paymentsMu.Unlock",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 145,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
       "callerHandler": "httpHandler",
       "callerPluginId": "",
       "callee": "d.APIHandler",
       "file": "internal/daemon/daemon.go",
-      "line": 656,
+      "line": 621,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4229,7 +4612,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.guard",
       "file": "internal/daemon/daemon.go",
-      "line": 658,
+      "line": 623,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4238,16 +4621,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.recoverPanic",
       "file": "internal/daemon/daemon.go",
-      "line": 658,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "initMarketManager",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Directory",
-      "file": "internal/daemon/market_manager.go",
-      "line": 19,
+      "line": 623,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4256,97 +4630,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.events.InstanceID",
       "file": "internal/daemon/daemon.go",
-      "line": 636,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.LaunchStore",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 63,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.AuthStore",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 64,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.SerializedAuthChange",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 68,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.AuthStore",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 69,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Connections",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 70,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Queue",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 72,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Queue",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 77,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Queue",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 79,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.rejectPaymentByApproval",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 82,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "invalidateDeployment",
-      "callerPluginId": "",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 86,
+      "line": 602,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4373,7 +4657,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 301,
+      "line": 293,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4382,7 +4666,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 302,
+      "line": 294,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4391,7 +4675,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.startMu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 710,
+      "line": 674,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4400,7 +4684,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.startMu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 711,
+      "line": 675,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4499,16 +4783,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 332,
+      "line": 349,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "lookupValidAuth",
       "callerPluginId": "",
-      "callee": "d.deployments.Identity",
+      "callee": "d.sandboxAuthValid",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 346,
+      "line": 362,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4517,7 +4801,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 351,
+      "line": 365,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4526,7 +4810,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isInitialized",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 354,
+      "line": 368,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4535,7 +4819,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 357,
+      "line": 371,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4544,7 +4828,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 361,
+      "line": 375,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4553,7 +4837,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 363,
+      "line": 377,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4563,69 +4847,6 @@ export const PLUGIN_GRAPH = {
       "callee": "d.activityStore",
       "file": "internal/daemon/dispatch_connect_activity.go",
       "line": 104,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "marketAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectMarketState",
-      "file": "internal/daemon/plugin_market.go",
-      "line": 16,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "marketAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectMarketSync",
-      "file": "internal/daemon/plugin_market.go",
-      "line": 24,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "marketAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectMarketConfigure",
-      "file": "internal/daemon/plugin_market.go",
-      "line": 32,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "marketAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectMarketDiscard",
-      "file": "internal/daemon/plugin_market.go",
-      "line": 40,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "marketAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectMarketAdd",
-      "file": "internal/daemon/plugin_market.go",
-      "line": 48,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "marketAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectMarketRemove",
-      "file": "internal/daemon/plugin_market.go",
-      "line": 56,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "marketAPIPlugin",
-      "callerPluginId": "",
-      "callee": "d.opConnectMarketRetry",
-      "file": "internal/daemon/plugin_market.go",
-      "line": 64,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4670,7 +4891,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 431,
+      "line": 435,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4679,7 +4900,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 446,
+      "line": 450,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4688,7 +4909,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.refreshCatalog",
       "file": "internal/daemon/dispatch.go",
-      "line": 457,
+      "line": 461,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4697,7 +4918,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 580,
+      "line": 584,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4706,7 +4927,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 583,
+      "line": 587,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4715,7 +4936,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.collectorApplyConfig",
       "file": "internal/daemon/dispatch.go",
-      "line": 586,
+      "line": 590,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4724,7 +4945,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 564,
+      "line": 568,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4733,7 +4954,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 567,
+      "line": 571,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4742,7 +4963,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.collectorSetDescription",
       "file": "internal/daemon/dispatch.go",
-      "line": 573,
+      "line": 577,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4751,7 +4972,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 593,
+      "line": 597,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4760,7 +4981,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.collectorFlushView",
       "file": "internal/daemon/dispatch.go",
-      "line": 596,
+      "line": 600,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4769,7 +4990,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 557,
+      "line": 561,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4778,7 +4999,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.collectorHistoryView",
       "file": "internal/daemon/dispatch.go",
-      "line": 560,
+      "line": 564,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4787,7 +5008,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 600,
+      "line": 604,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4796,7 +5017,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.collectorRetryView",
       "file": "internal/daemon/dispatch.go",
-      "line": 603,
+      "line": 607,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4805,7 +5026,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 550,
+      "line": 554,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4814,7 +5035,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "collector",
       "callee": "d.collectorStatusView",
       "file": "internal/daemon/dispatch.go",
-      "line": 553,
+      "line": 557,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4823,7 +5044,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.sweepExpiredApprovals",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 151,
+      "line": 171,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4832,7 +5053,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 160,
+      "line": 180,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4841,7 +5062,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.SerializedAuthChange",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 179,
+      "line": 199,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4850,7 +5071,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.validateConnectAuth",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 181,
+      "line": 201,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4859,7 +5080,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 183,
+      "line": 203,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4868,7 +5089,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.rejectPaymentByApproval",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 185,
+      "line": 205,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4876,42 +5097,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "opConnectApprovalsDecide",
       "callerPluginId": "protocol",
       "callee": "d.recordApprovalHistory",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 187,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 188,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Queue",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 195,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.grantAutoPermission",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 196,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.sweepExpiredApprovals",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 207,
       "kind": "direct",
@@ -4922,25 +5107,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 213,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.recordApprovalHistory",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 219,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 220,
+      "line": 208,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4949,7 +5116,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 225,
+      "line": 215,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.grantAutoPermission",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 216,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4958,34 +5134,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.sweepExpiredApprovals",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 228,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Queue",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 238,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.rejectPaymentByApproval",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 240,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectApprovalsDecide",
-      "callerPluginId": "protocol",
-      "callee": "d.recordApprovalHistory",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 242,
+      "line": 227,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -4994,7 +5143,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 243,
+      "line": 233,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5003,25 +5152,43 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.recordApprovalHistory",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 250,
+      "line": 239,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectApprovalsDecide",
       "callerPluginId": "protocol",
-      "callee": "d.recordApprovalHistory",
+      "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 252,
+      "line": 240,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectApprovalsDecide",
       "callerPluginId": "protocol",
-      "callee": "d.recordApprovalHistory",
+      "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 254,
+      "line": 245,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.sweepExpiredApprovals",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 248,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 258,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5029,6 +5196,15 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "opConnectApprovalsDecide",
       "callerPluginId": "protocol",
       "callee": "d.rejectPaymentByApproval",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 260,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.recordApprovalHistory",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 262,
       "kind": "direct",
@@ -5039,7 +5215,52 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 264,
+      "line": 263,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.recordApprovalHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 270,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.recordApprovalHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 272,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.recordApprovalHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 274,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.rejectPaymentByApproval",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 282,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectApprovalsDecide",
+      "callerPluginId": "protocol",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 284,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5048,7 +5269,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.sweepExpiredApprovals",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 54,
+      "line": 74,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5057,7 +5278,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 55,
+      "line": 75,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectAppsList",
+      "callerPluginId": "protocol",
+      "callee": "d.currentWalletIdentity",
+      "file": "internal/daemon/dispatch_connect_apps.go",
+      "line": 238,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectAppsList",
+      "callerPluginId": "protocol",
+      "callee": "d.ensureBuiltinApps",
+      "file": "internal/daemon/dispatch_connect_apps.go",
+      "line": 239,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5066,25 +5305,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 251,
+      "line": 241,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectAppsList",
       "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Permissions",
+      "callee": "d.connectMgr.LaunchHistory",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 255,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectAppsList",
-      "callerPluginId": "protocol",
-      "callee": "d.connectMgr.History",
-      "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 258,
+      "line": 247,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5093,7 +5323,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 272,
+      "line": 266,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5102,7 +5332,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 275,
+      "line": 269,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5111,7 +5341,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Connections",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 277,
+      "line": 271,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5120,7 +5350,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Permissions",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 293,
+      "line": 287,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5129,7 +5359,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 93,
+      "line": 113,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5138,7 +5368,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 94,
+      "line": 114,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5147,7 +5377,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.SerializedAuthChange",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 118,
+      "line": 138,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5156,7 +5386,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 119,
+      "line": 139,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5165,7 +5395,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Connections",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 121,
+      "line": 141,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5174,7 +5404,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.activityStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 127,
+      "line": 147,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5183,7 +5413,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.History",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 130,
+      "line": 150,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5192,7 +5422,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 131,
+      "line": 151,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5201,7 +5431,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 70,
+      "line": 90,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5210,7 +5440,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 73,
+      "line": 93,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5219,7 +5449,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Connections",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 75,
+      "line": 95,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5228,25 +5458,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect_apps.go",
+      "line": 314,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectConnectionPause",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect_apps.go",
+      "line": 319,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectConnectionPause",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect_apps.go",
       "line": 320,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectConnectionPause",
-      "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Connections",
-      "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 325,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectConnectionPause",
-      "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Connections",
-      "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 326,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5255,7 +5485,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.activityStore",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 328,
+      "line": 322,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5264,169 +5494,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 331,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentInstall",
-      "callerPluginId": "apps",
-      "callee": "d.deploymentAccess",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 137,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentInstall",
-      "callerPluginId": "apps",
-      "callee": "d.deployments.Install",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 140,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentList",
-      "callerPluginId": "apps",
-      "callee": "d.deploymentAccess",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 181,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentList",
-      "callerPluginId": "apps",
-      "callee": "d.deployments.List",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 184,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentStart",
-      "callerPluginId": "apps",
-      "callee": "d.deploymentAccess",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 152,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentStart",
-      "callerPluginId": "apps",
-      "callee": "d.verifyDirectoryFilesDeployment",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 158,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentStart",
-      "callerPluginId": "apps",
-      "callee": "d.deployments.Start",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 162,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentStop",
-      "callerPluginId": "apps",
-      "callee": "d.deploymentAccess",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 172,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDeploymentStop",
-      "callerPluginId": "apps",
-      "callee": "d.deployments.Stop",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 175,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectoryFavorite",
-      "callerPluginId": "apps",
-      "callee": "d.connectMgr.Directory",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 56,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectoryFavorite",
-      "callerPluginId": "apps",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 59,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectoryList",
-      "callerPluginId": "apps",
-      "callee": "d.connectMgr.Directory",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 17,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectoryList",
-      "callerPluginId": "apps",
-      "callee": "d.connectMgr.Directory",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 20,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectoryList",
-      "callerPluginId": "apps",
-      "callee": "d.connectMgr.Permissions",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 26,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectoryRemove",
-      "callerPluginId": "apps",
-      "callee": "d.connectMgr.Directory",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 45,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectoryRemove",
-      "callerPluginId": "apps",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 48,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectorySelect",
-      "callerPluginId": "apps",
-      "callee": "d.connectMgr.Directory",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 70,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectDirectorySelect",
-      "callerPluginId": "apps",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 73,
+      "line": 325,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5435,7 +5503,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect_domain.go",
-      "line": 244,
+      "line": 249,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5444,7 +5512,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.handleActivityResult",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 415,
+      "line": 426,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5453,7 +5521,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.sweepExpiredApprovals",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 421,
+      "line": 432,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5462,7 +5530,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 422,
+      "line": 433,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5471,32 +5539,14 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 429,
+      "line": 440,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Queue",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 435,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Queue",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 438,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.execConnectMethod",
+      "callee": "d.claimApprovalExecution",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 446,
       "kind": "direct",
@@ -5514,18 +5564,36 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.recordApprovalHistory",
+      "callee": "d.execPaymentApproved",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 450,
+      "line": 461,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.publishConnect",
+      "callee": "d.execConnectMethod",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 451,
+      "line": 463,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.appDeleteMu.Lock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 465,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.appDeleteMu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 466,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5534,7 +5602,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 456,
+      "line": 467,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 472,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5543,7 +5620,34 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.recordApprovalHistory",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 457,
+      "line": 473,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 474,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 479,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.recordApprovalHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 480,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5552,7 +5656,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.activityStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 459,
+      "line": 482,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5561,7 +5665,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.markActivityLoginProof",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 462,
+      "line": 485,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5570,7 +5674,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.recordApprovalHistory",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 468,
+      "line": 491,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5579,7 +5683,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.activityStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 469,
+      "line": 492,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5588,7 +5692,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.updateActivitySession",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 476,
+      "line": 499,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5597,7 +5701,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 494,
+      "line": 517,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5606,7 +5710,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.execConnectLaunch",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 512,
+      "line": 535,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.sandboxInstanceByID",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 555,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5615,7 +5728,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.createActivitySession",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 530,
+      "line": 575,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5623,96 +5736,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
       "callee": "d.beginActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 536,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.verifiedConnectSource",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 545,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.finishActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 548,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.updateActivitySession",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 549,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.updateActivitySession",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 557,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Queue",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 563,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.deploymentGeneration",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 563,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.linkActivityApproval",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 564,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 565,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.lookupValidAuth",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 576,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.resolveCallActivitySession",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 581,
       "kind": "direct",
@@ -5721,7 +5744,7 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.beginActivityOperation",
+      "callee": "d.verifiedConnectSource",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 590,
       "kind": "direct",
@@ -5730,36 +5753,45 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.connectMgr.SerializedAuthChange",
+      "callee": "d.finishActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 598,
+      "line": 593,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.connectMgr.AuthStore",
+      "callee": "d.updateActivitySession",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 599,
+      "line": 594,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Connections",
+      "callee": "d.updateActivitySession",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 600,
+      "line": 602,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.connectMgr.Connections",
+      "callee": "d.connectMgr.LaunchHistory",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 601,
+      "line": 609,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.currentWalletIdentity",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 609,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5768,205 +5800,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.finishActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 608,
+      "line": 611,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.activityStore",
+      "callee": "d.updateActivitySession",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 610,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.connectMgr.History",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 614,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 618,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.validateConnectAuth",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 627,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.resolveCallActivitySession",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 636,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.beginActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 640,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.finishActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 646,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.paramsMapOf",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 650,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.finishActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 654,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.finishActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 661,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.autoAllowed",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 675,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.finishActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 677,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.execApprovedBusiness",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 683,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.finishActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 685,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.recordApprovalHistory",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 686,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.finishActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 692,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.recordApprovalHistory",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 693,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 698,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.opConnectPaymentPayWithAuth",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 705,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.finishActivityOperation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 707,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.linkActivityApproval",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 712,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 715,
+      "line": 612,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5975,7 +5818,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 720,
+      "line": 620,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5984,7 +5827,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.linkActivityApproval",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 721,
+      "line": 621,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -5993,16 +5836,70 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 722,
+      "line": 622,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectExec",
       "callerPluginId": "protocol",
-      "callee": "d.opConnectDomain",
+      "callee": "d.lookupValidAuth",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 728,
+      "line": 633,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.resolveCallActivitySession",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 638,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.beginActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 647,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.SerializedAuthChange",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 655,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.AuthStore",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 656,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 657,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 658,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6011,7 +5908,34 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.finishActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 730,
+      "line": 665,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.activityStore",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 667,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.History",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 671,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 675,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6020,7 +5944,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.validateConnectAuth",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 733,
+      "line": 684,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.resolveCallActivitySession",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 693,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.beginActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 697,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6029,7 +5971,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.finishActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 734,
+      "line": 703,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.paramsMapOf",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 707,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.execAppsLaunch",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 709,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6038,16 +5998,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.finishActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 737,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectExec",
-      "callerPluginId": "protocol",
-      "callee": "d.opConnectPaymentStatus",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 740,
+      "line": 711,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6056,7 +6007,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.finishActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 742,
+      "line": 714,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.recordApprovalHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 715,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 719,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6065,7 +6034,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "protocol",
       "callee": "d.finishActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 745,
+      "line": 725,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 732,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.autoAllowed",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 746,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6075,6 +6062,393 @@ export const PLUGIN_GRAPH = {
       "callee": "d.finishActivityOperation",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 748,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.execApprovedBusiness",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 754,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 756,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.recordApprovalHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 757,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 763,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.recordApprovalHistory",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 764,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 769,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.opConnectPaymentPayWithAuth",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 776,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 778,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.linkActivityApproval",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 783,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 786,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 791,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.linkActivityApproval",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 792,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 793,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.opConnectDomain",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 799,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 801,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.validateConnectAuth",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 804,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 805,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 808,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.opConnectPaymentStatus",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 811,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 813,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 816,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectExec",
+      "callerPluginId": "protocol",
+      "callee": "d.finishActivityOperation",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 819,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesAbort",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxAccess",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 726,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesAbort",
+      "callerPluginId": "apps",
+      "callee": "d.abortSandboxInstance",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 729,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesChunk",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxAccess",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 664,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesChunk",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxInstanceByID",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 667,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesFinish",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxAccess",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 688,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesFinish",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxInstanceByID",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 691,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesFinish",
+      "callerPluginId": "apps",
+      "callee": "d.currentWalletIdentity",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 696,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesFinish",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 700,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesFinish",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 701,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesFinish",
+      "callerPluginId": "apps",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 709,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesFinish",
+      "callerPluginId": "apps",
+      "callee": "d.recordLaunchSuccess",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 713,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxAccess",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 617,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 623,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 627,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 632,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxManifestRaw",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 635,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.prepareSandbox",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 640,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 645,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 647,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.waitSandboxRunning",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 654,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectFilesPrepare",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxPrepareResponse",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 660,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6097,11 +6471,128 @@ export const PLUGIN_GRAPH = {
       "ownership": "daemon-shared-unconsolidated"
     },
     {
+      "callerHandler": "opConnectLauncherList",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxAccess",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 734,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherList",
+      "callerPluginId": "apps",
+      "callee": "d.currentWalletIdentity",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 737,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherList",
+      "callerPluginId": "apps",
+      "callee": "d.ensureBuiltinApps",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 742,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherList",
+      "callerPluginId": "apps",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 745,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.sandboxAccess",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 820,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.currentWalletIdentity",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 827,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.appDeleteMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 831,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.appDeleteMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 832,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 833,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.releaseFrozenPaymentsForAppDelete",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 850,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.abortSandboxesByApp",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 855,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.connectMgr.CleanupDeletedApp",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 856,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectLauncherRemove",
+      "callerPluginId": "apps",
+      "callee": "d.publishConnect",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 859,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
       "callerHandler": "opConnectLaunchIssue",
       "callerPluginId": "apps",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 768,
+      "line": 839,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6110,7 +6601,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "apps",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 771,
+      "line": 842,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6119,61 +6610,52 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "apps",
       "callee": "d.needUnlocked",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 774,
+      "line": 845,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectLaunchIssue",
       "callerPluginId": "apps",
-      "callee": "d.store.Snapshot",
+      "callee": "d.currentWalletIdentity",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 782,
+      "line": 852,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectLaunchIssue",
       "callerPluginId": "apps",
-      "callee": "d.mu.Lock",
+      "callee": "d.appDeleteMu.Lock",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 786,
+      "line": 857,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectLaunchIssue",
       "callerPluginId": "apps",
-      "callee": "d.mu.Unlock",
+      "callee": "d.appDeleteMu.Unlock",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 788,
+      "line": 858,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectLaunchIssue",
       "callerPluginId": "apps",
-      "callee": "d.deployments.Identity",
+      "callee": "d.ensureBuiltinApps",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 801,
+      "line": 861,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opConnectLaunchIssue",
       "callerPluginId": "apps",
-      "callee": "d.verifyDirectoryFilesDeployment",
+      "callee": "d.connectMgr.LaunchHistory",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 807,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectLaunchIssue",
-      "callerPluginId": "apps",
-      "callee": "d.deployments.Identity",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 810,
+      "line": 864,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6182,7 +6664,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "apps",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 813,
+      "line": 876,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6191,241 +6673,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "apps",
       "callee": "d.connectMgr.LaunchStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 813,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectLaunchIssue",
-      "callerPluginId": "apps",
-      "callee": "d.deploymentGeneration",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 813,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketAdd",
-      "callerPluginId": "market",
-      "callee": "d.marketAccess",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 71,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketAdd",
-      "callerPluginId": "market",
-      "callee": "d.market.Add",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 78,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketAdd",
-      "callerPluginId": "market",
-      "callee": "d.market.StateView",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 81,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketConfigure",
-      "callerPluginId": "market",
-      "callee": "d.marketAccess",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 50,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketConfigure",
-      "callerPluginId": "market",
-      "callee": "d.market.Configure",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 53,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketConfigure",
-      "callerPluginId": "market",
-      "callee": "d.market.StateView",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 56,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketDiscard",
-      "callerPluginId": "market",
-      "callee": "d.marketAccess",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 60,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketDiscard",
-      "callerPluginId": "market",
-      "callee": "d.market.Discard",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 63,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketDiscard",
-      "callerPluginId": "market",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 66,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketDiscard",
-      "callerPluginId": "market",
-      "callee": "d.market.StateView",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 67,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketRemove",
-      "callerPluginId": "market",
-      "callee": "d.marketAccess",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 85,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketRemove",
-      "callerPluginId": "market",
-      "callee": "d.market.Remove",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 88,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketRemove",
-      "callerPluginId": "market",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 91,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketRemove",
-      "callerPluginId": "market",
-      "callee": "d.market.StateView",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 92,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketRetry",
-      "callerPluginId": "market",
-      "callee": "d.marketAccess",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 96,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketRetry",
-      "callerPluginId": "market",
-      "callee": "d.market.Retry",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 99,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketRetry",
-      "callerPluginId": "market",
-      "callee": "d.market.StateView",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 102,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketState",
-      "callerPluginId": "market",
-      "callee": "d.marketAccess",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 20,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketState",
-      "callerPluginId": "market",
-      "callee": "d.market.Ready",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 23,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketState",
-      "callerPluginId": "market",
-      "callee": "d.market.StateView",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 26,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketSync",
-      "callerPluginId": "market",
-      "callee": "d.marketAccess",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 30,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketSync",
-      "callerPluginId": "market",
-      "callee": "d.market.SyncMarket",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 36,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketSync",
-      "callerPluginId": "market",
-      "callee": "d.market.SyncAll",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 38,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketSync",
-      "callerPluginId": "market",
-      "callee": "d.publishConnect",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 45,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectMarketSync",
-      "callerPluginId": "market",
-      "callee": "d.market.StateView",
-      "file": "internal/daemon/dispatch_market.go",
-      "line": 46,
+      "line": 876,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6434,7 +6682,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isInitialized",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 429,
+      "line": 320,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6443,7 +6691,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isStopping",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 432,
+      "line": 323,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6452,7 +6700,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 435,
+      "line": 326,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6461,7 +6709,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 437,
+      "line": 328,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6470,34 +6718,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 445,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectPaymentPay",
-      "callerPluginId": "",
-      "callee": "d.mu.Lock",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 451,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectPaymentPay",
-      "callerPluginId": "",
-      "callee": "d.mu.Unlock",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 453,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opConnectPaymentPay",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Generation",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 481,
+      "line": 332,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6506,7 +6727,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 485,
+      "line": 348,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.existingPaymentResult",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 349,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6515,7 +6745,61 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.chainClient",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 503,
+      "line": 354,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.mu.Lock",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 376,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.mu.Unlock",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 378,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Generation",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 397,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Lock",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 402,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.recheckAuthLive",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 403,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 404,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6524,7 +6808,34 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 511,
+      "line": 407,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 408,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.existingPaymentResult",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 417,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Payments",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 431,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6533,7 +6844,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 512,
+      "line": 432,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6542,7 +6853,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 515,
+      "line": 435,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 436,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6551,7 +6871,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.failClaimedNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 531,
+      "line": 451,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6560,7 +6880,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.failClaimedNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 543,
+      "line": 463,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6569,7 +6889,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 568,
+      "line": 488,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6578,7 +6898,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 569,
+      "line": 489,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6587,7 +6907,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 572,
+      "line": 492,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 493,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 501,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6596,7 +6934,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.failClaimedNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 608,
+      "line": 528,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6605,7 +6943,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.failClaimedNotSigned",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 618,
+      "line": 538,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Lock",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 551,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.appDeleteMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 552,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6614,7 +6970,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 630,
+      "line": 553,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6623,7 +6979,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 634,
+      "line": 557,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6632,7 +6988,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 635,
+      "line": 558,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6641,7 +6997,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 637,
+      "line": 560,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 561,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 570,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6650,7 +7024,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.putHeld",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 649,
+      "line": 572,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6659,7 +7033,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 653,
+      "line": 576,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6668,7 +7042,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 664,
+      "line": 587,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6677,7 +7051,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 665,
+      "line": 588,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6686,7 +7060,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.deleteHeld",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 667,
+      "line": 590,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6695,7 +7069,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 672,
+      "line": 595,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6704,7 +7078,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 673,
+      "line": 596,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6713,7 +7087,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 679,
+      "line": 602,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6722,7 +7096,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.deleteHeld",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 681,
+      "line": 604,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6731,7 +7105,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 686,
+      "line": 609,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 610,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6740,7 +7123,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 693,
+      "line": 616,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6749,7 +7132,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 694,
+      "line": 617,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6758,7 +7141,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.deleteHeld",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 696,
+      "line": 619,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6767,7 +7150,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 699,
+      "line": 622,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6776,7 +7159,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 700,
+      "line": 623,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6785,7 +7168,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 702,
+      "line": 625,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentPay",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 626,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6794,7 +7186,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.opConnectPaymentPay",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 214,
+      "line": 326,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6803,7 +7195,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1165,
+      "line": 1169,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6812,7 +7204,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1172,
+      "line": 1176,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opConnectPaymentStatus",
+      "callerPluginId": "",
+      "callee": "d.paymentResultFromRecord",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 1184,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6848,7 +7249,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.buildSnapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 783,
+      "line": 787,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6857,7 +7258,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 390,
+      "line": 394,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6866,7 +7267,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.roots.list",
       "file": "internal/daemon/dispatch.go",
-      "line": 394,
+      "line": 398,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6875,7 +7276,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "vault",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 170,
+      "line": 174,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6884,7 +7285,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "vault",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch.go",
-      "line": 173,
+      "line": 177,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6893,7 +7294,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "vault",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch.go",
-      "line": 176,
+      "line": 180,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6902,7 +7303,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "vault",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 177,
+      "line": 181,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6911,7 +7312,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "vault",
       "callee": "d.balanceState",
       "file": "internal/daemon/dispatch.go",
-      "line": 187,
+      "line": 191,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6938,7 +7339,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 635,
+      "line": 639,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6947,7 +7348,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 638,
+      "line": 642,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6956,7 +7357,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.roots.get",
       "file": "internal/daemon/dispatch.go",
-      "line": 644,
+      "line": 648,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6965,7 +7366,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 696,
+      "line": 700,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6974,7 +7375,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 699,
+      "line": 703,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6983,7 +7384,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.roots.get",
       "file": "internal/daemon/dispatch.go",
-      "line": 705,
+      "line": 709,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -6992,7 +7393,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 607,
+      "line": 611,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7000,15 +7401,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "opPricingSetDefaults",
       "callerPluginId": "sell",
       "callee": "d.needRunning",
-      "file": "internal/daemon/dispatch.go",
-      "line": 610,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opPricingSetDefaults",
-      "callerPluginId": "sell",
-      "callee": "d.settingsApplyMu.Lock",
       "file": "internal/daemon/dispatch.go",
       "line": 614,
       "kind": "direct",
@@ -7017,9 +7409,18 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "opPricingSetDefaults",
       "callerPluginId": "sell",
+      "callee": "d.settingsApplyMu.Lock",
+      "file": "internal/daemon/dispatch.go",
+      "line": 618,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opPricingSetDefaults",
+      "callerPluginId": "sell",
       "callee": "d.settingsApplyMu.Unlock",
       "file": "internal/daemon/dispatch.go",
-      "line": 615,
+      "line": 619,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7028,7 +7429,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.SetDefaultsPrices",
       "file": "internal/daemon/dispatch.go",
-      "line": 616,
+      "line": 620,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7037,7 +7438,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.settingsApplyMu.Lock",
       "file": "internal/daemon/dispatch.go",
-      "line": 621,
+      "line": 625,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7046,7 +7447,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 622,
+      "line": 626,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7055,7 +7456,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.roots.list",
       "file": "internal/daemon/dispatch.go",
-      "line": 623,
+      "line": 627,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7064,7 +7465,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.settingsApplyMu.Unlock",
       "file": "internal/daemon/dispatch.go",
-      "line": 629,
+      "line": 633,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7073,7 +7474,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.publishSettings",
       "file": "internal/daemon/dispatch.go",
-      "line": 630,
+      "line": 634,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7082,7 +7483,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 679,
+      "line": 683,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7091,7 +7492,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 682,
+      "line": 686,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7100,7 +7501,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.roots.get",
       "file": "internal/daemon/dispatch.go",
-      "line": 685,
+      "line": 689,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7109,7 +7510,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 248,
+      "line": 252,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7118,7 +7519,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 251,
+      "line": 255,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7127,7 +7528,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needUnlocked",
       "file": "internal/daemon/dispatch.go",
-      "line": 254,
+      "line": 258,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7136,7 +7537,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 260,
+      "line": 264,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7145,7 +7546,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.roots.tryReapDeletedPath",
       "file": "internal/daemon/dispatch.go",
-      "line": 268,
+      "line": 272,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7154,7 +7555,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.UpdateInfo",
       "file": "internal/daemon/dispatch.go",
-      "line": 275,
+      "line": 279,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7163,7 +7564,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 285,
+      "line": 289,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7171,24 +7572,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "opRootsAdd",
       "callerPluginId": "sell",
       "callee": "d.roots.tryReapDeletedPath",
-      "file": "internal/daemon/dispatch.go",
-      "line": 286,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opRootsAdd",
-      "callerPluginId": "sell",
-      "callee": "d.roots.openOne",
-      "file": "internal/daemon/dispatch.go",
-      "line": 288,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opRootsAdd",
-      "callerPluginId": "sell",
-      "callee": "d.feedCollectors",
       "file": "internal/daemon/dispatch.go",
       "line": 290,
       "kind": "direct",
@@ -7197,9 +7580,27 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "opRootsAdd",
       "callerPluginId": "sell",
+      "callee": "d.roots.openOne",
+      "file": "internal/daemon/dispatch.go",
+      "line": 292,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opRootsAdd",
+      "callerPluginId": "sell",
+      "callee": "d.feedCollectors",
+      "file": "internal/daemon/dispatch.go",
+      "line": 294,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opRootsAdd",
+      "callerPluginId": "sell",
       "callee": "d.publishRoots",
       "file": "internal/daemon/dispatch.go",
-      "line": 291,
+      "line": 295,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7208,7 +7609,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 222,
+      "line": 226,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7217,7 +7618,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 225,
+      "line": 229,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7226,7 +7627,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.roots.get",
       "file": "internal/daemon/dispatch.go",
-      "line": 232,
+      "line": 236,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7235,7 +7636,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 296,
+      "line": 300,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7244,7 +7645,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 299,
+      "line": 303,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7253,7 +7654,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needUnlocked",
       "file": "internal/daemon/dispatch.go",
-      "line": 302,
+      "line": 306,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7262,7 +7663,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 308,
+      "line": 312,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7271,7 +7672,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.tasks.activeRoots",
       "file": "internal/daemon/dispatch.go",
-      "line": 315,
+      "line": 319,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7280,7 +7681,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.UpdateInfo",
       "file": "internal/daemon/dispatch.go",
-      "line": 318,
+      "line": 322,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7289,7 +7690,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.roots.reapDeleted",
       "file": "internal/daemon/dispatch.go",
-      "line": 346,
+      "line": 350,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7298,7 +7699,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.publishRoots",
       "file": "internal/daemon/dispatch.go",
-      "line": 347,
+      "line": 351,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7307,7 +7708,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 352,
+      "line": 356,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7316,7 +7717,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 355,
+      "line": 359,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7325,7 +7726,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.needUnlocked",
       "file": "internal/daemon/dispatch.go",
-      "line": 358,
+      "line": 362,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7334,7 +7735,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 364,
+      "line": 368,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7343,7 +7744,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.store.UpdateInfo",
       "file": "internal/daemon/dispatch.go",
-      "line": 378,
+      "line": 382,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7352,7 +7753,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "sell",
       "callee": "d.publishRoots",
       "file": "internal/daemon/dispatch.go",
-      "line": 385,
+      "line": 389,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7361,7 +7762,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 465,
+      "line": 469,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7370,7 +7771,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 468,
+      "line": 472,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7379,7 +7780,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 523,
+      "line": 527,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7387,24 +7788,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "opSettingsReset",
       "callerPluginId": "background",
       "callee": "d.needRunning",
-      "file": "internal/daemon/dispatch.go",
-      "line": 526,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opSettingsReset",
-      "callerPluginId": "background",
-      "callee": "d.settingsApplyMu.Lock",
-      "file": "internal/daemon/dispatch.go",
-      "line": 529,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opSettingsReset",
-      "callerPluginId": "background",
-      "callee": "d.store.ResetSettings",
       "file": "internal/daemon/dispatch.go",
       "line": 530,
       "kind": "direct",
@@ -7413,25 +7796,25 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "opSettingsReset",
       "callerPluginId": "background",
+      "callee": "d.settingsApplyMu.Lock",
+      "file": "internal/daemon/dispatch.go",
+      "line": 533,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opSettingsReset",
+      "callerPluginId": "background",
+      "callee": "d.store.ResetSettings",
+      "file": "internal/daemon/dispatch.go",
+      "line": 534,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opSettingsReset",
+      "callerPluginId": "background",
       "callee": "d.settingsApplyMu.Unlock",
-      "file": "internal/daemon/dispatch.go",
-      "line": 532,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opSettingsReset",
-      "callerPluginId": "background",
-      "callee": "d.updateChainAPIKey",
-      "file": "internal/daemon/dispatch.go",
-      "line": 535,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opSettingsReset",
-      "callerPluginId": "background",
-      "callee": "d.roots.list",
       "file": "internal/daemon/dispatch.go",
       "line": 536,
       "kind": "direct",
@@ -7440,9 +7823,27 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "opSettingsReset",
       "callerPluginId": "background",
+      "callee": "d.updateChainAPIKey",
+      "file": "internal/daemon/dispatch.go",
+      "line": 539,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opSettingsReset",
+      "callerPluginId": "background",
+      "callee": "d.roots.list",
+      "file": "internal/daemon/dispatch.go",
+      "line": 540,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opSettingsReset",
+      "callerPluginId": "background",
       "callee": "d.rebuildCollectors",
       "file": "internal/daemon/dispatch.go",
-      "line": 542,
+      "line": 546,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7451,7 +7852,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.feedCollectors",
       "file": "internal/daemon/dispatch.go",
-      "line": 543,
+      "line": 547,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7460,7 +7861,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.settingsApplyMu.Unlock",
       "file": "internal/daemon/dispatch.go",
-      "line": 544,
+      "line": 548,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7469,7 +7870,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.publishSettings",
       "file": "internal/daemon/dispatch.go",
-      "line": 545,
+      "line": 549,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7478,7 +7879,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 476,
+      "line": 480,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7487,7 +7888,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 479,
+      "line": 483,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7496,7 +7897,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 484,
+      "line": 488,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7505,7 +7906,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.settingsApplyMu.Lock",
       "file": "internal/daemon/dispatch.go",
-      "line": 497,
+      "line": 501,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7514,7 +7915,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.store.UpdateSettings",
       "file": "internal/daemon/dispatch.go",
-      "line": 498,
+      "line": 502,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7522,24 +7923,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "opSettingsUpdate",
       "callerPluginId": "background",
       "callee": "d.settingsApplyMu.Unlock",
-      "file": "internal/daemon/dispatch.go",
-      "line": 505,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opSettingsUpdate",
-      "callerPluginId": "background",
-      "callee": "d.updateChainAPIKey",
-      "file": "internal/daemon/dispatch.go",
-      "line": 508,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opSettingsUpdate",
-      "callerPluginId": "background",
-      "callee": "d.roots.list",
       "file": "internal/daemon/dispatch.go",
       "line": 509,
       "kind": "direct",
@@ -7548,9 +7931,27 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "opSettingsUpdate",
       "callerPluginId": "background",
+      "callee": "d.updateChainAPIKey",
+      "file": "internal/daemon/dispatch.go",
+      "line": 512,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opSettingsUpdate",
+      "callerPluginId": "background",
+      "callee": "d.roots.list",
+      "file": "internal/daemon/dispatch.go",
+      "line": 513,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "opSettingsUpdate",
+      "callerPluginId": "background",
       "callee": "d.rebuildCollectors",
       "file": "internal/daemon/dispatch.go",
-      "line": 515,
+      "line": 519,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7559,7 +7960,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.feedCollectors",
       "file": "internal/daemon/dispatch.go",
-      "line": 516,
+      "line": 520,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7568,7 +7969,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.settingsApplyMu.Unlock",
       "file": "internal/daemon/dispatch.go",
-      "line": 517,
+      "line": 521,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7577,34 +7978,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "background",
       "callee": "d.publishSettings",
       "file": "internal/daemon/dispatch.go",
-      "line": 518,
+      "line": 522,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "opStatus",
       "callerPluginId": "vault",
-      "callee": "d.mu.Lock",
+      "callee": "d.StatusSnapshot",
       "file": "internal/daemon/dispatch.go",
-      "line": 141,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opStatus",
-      "callerPluginId": "vault",
-      "callee": "d.mu.Unlock",
-      "file": "internal/daemon/dispatch.go",
-      "line": 146,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "opStatus",
-      "callerPluginId": "vault",
-      "callee": "d.store.Snapshot",
-      "file": "internal/daemon/dispatch.go",
-      "line": 153,
+      "line": 140,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7613,7 +7996,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 763,
+      "line": 767,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7622,7 +8005,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.cancelTask",
       "file": "internal/daemon/dispatch.go",
-      "line": 770,
+      "line": 774,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7631,7 +8014,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 723,
+      "line": 727,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7640,7 +8023,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.needRunning",
       "file": "internal/daemon/dispatch.go",
-      "line": 726,
+      "line": 730,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7649,7 +8032,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.needUnlocked",
       "file": "internal/daemon/dispatch.go",
-      "line": 729,
+      "line": 733,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7658,7 +8041,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.ensureTask",
       "file": "internal/daemon/dispatch.go",
-      "line": 736,
+      "line": 740,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7667,7 +8050,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 744,
+      "line": 748,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7676,7 +8059,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.tasks.get",
       "file": "internal/daemon/dispatch.go",
-      "line": 751,
+      "line": 755,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7685,7 +8068,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.loadPersistedTask",
       "file": "internal/daemon/dispatch.go",
-      "line": 753,
+      "line": 757,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7694,7 +8077,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 716,
+      "line": 720,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7703,7 +8086,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "download",
       "callee": "d.tasks.list",
       "file": "internal/daemon/dispatch.go",
-      "line": 719,
+      "line": 723,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7712,7 +8095,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "vault",
       "callee": "d.needInit",
       "file": "internal/daemon/dispatch.go",
-      "line": 205,
+      "line": 209,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7721,7 +8104,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "vault",
       "callee": "d.Unlock",
       "file": "internal/daemon/dispatch.go",
-      "line": 208,
+      "line": 212,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -7834,6 +8217,15 @@ export const PLUGIN_GRAPH = {
       "ownership": "daemon-shared-unconsolidated"
     },
     {
+      "callerHandler": "paymentResultFromRecord",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 290,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
       "callerHandler": "paymentSpendFacts",
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
@@ -7884,6 +8276,186 @@ export const PLUGIN_GRAPH = {
       "callee": "d.publishWallet",
       "file": "internal/daemon/dispatch_wallet.go",
       "line": 154,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.currentWalletIdentity",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 142,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 146,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 149,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 153,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 171,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 178,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 181,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 193,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.AuthStore",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 197,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 198,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 204,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 226,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 232,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 234,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.settleSandboxInstance",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 239,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.abortSandboxInstance",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 240,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.settleSandboxInstance",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 245,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.abortSandboxInstance",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 246,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.fetchSandboxFile",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 266,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "prepareSandbox",
+      "callerPluginId": "",
+      "callee": "d.settleSandboxInstance",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 275,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8135,7 +8707,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentsMu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 160,
+      "line": 153,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8144,7 +8716,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentsMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 161,
+      "line": 154,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8180,16 +8752,16 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 377,
+      "line": 391,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "recheckAuthLive",
       "callerPluginId": "",
-      "callee": "d.deployments.Identity",
+      "callee": "d.sandboxAuthValid",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 388,
+      "line": 401,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8198,7 +8770,34 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 393,
+      "line": 404,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "recheckQuoteAtExecution",
+      "callerPluginId": "",
+      "callee": "d.store.Snapshot",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 682,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "recheckQuoteAtExecution",
+      "callerPluginId": "",
+      "callee": "d.chainClient",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 686,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "recheckQuoteAtExecution",
+      "callerPluginId": "",
+      "callee": "d.store.Snapshot",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 690,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8280,6 +8879,24 @@ export const PLUGIN_GRAPH = {
       "callee": "d.finishActivityByApproval",
       "file": "internal/daemon/dispatch_connect_approval.go",
       "line": 183,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "recordLaunchSuccess",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 528,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "recordLaunchSuccess",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 553,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8378,7 +8995,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1196,
+      "line": 1200,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8387,7 +9004,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Payments",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1206,
+      "line": 1210,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8396,7 +9013,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.enqueuePaymentWrite",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1207,
+      "line": 1211,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8405,7 +9022,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.deleteHeld",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1208,
+      "line": 1212,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8414,7 +9031,61 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.deleteHeld",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1215,
+      "line": 1219,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "releaseFrozenPaymentsForAppDelete",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 182,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "releaseFrozenPaymentsForAppDelete",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Payments",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 184,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "releaseFrozenPaymentsForAppDelete",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Queue",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 193,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "releaseFrozenPaymentsForAppDelete",
+      "callerPluginId": "",
+      "callee": "d.deleteHeld",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 198,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "releaseFrozenPaymentsForAppDelete",
+      "callerPluginId": "",
+      "callee": "d.putHeld",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 204,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "releaseFrozenPaymentsForAppDelete",
+      "callerPluginId": "",
+      "callee": "d.putHeld",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 209,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8441,7 +9112,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 59,
+      "line": 61,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8450,7 +9121,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 63,
+      "line": 65,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8459,7 +9130,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 68,
+      "line": 70,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8468,7 +9139,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryWg.Add",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 74,
+      "line": 76,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8477,7 +9148,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 75,
+      "line": 77,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8486,16 +9157,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryWg.Done",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 76,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "retryPaymentWrites",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Payments",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 81,
+      "line": 78,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8511,9 +9173,18 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "retryPaymentWrites",
       "callerPluginId": "",
+      "callee": "d.connectMgr.Payments",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 85,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "retryPaymentWrites",
+      "callerPluginId": "",
       "callee": "d.paymentRetryMu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 88,
+      "line": 90,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8522,7 +9193,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 93,
+      "line": 95,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8530,15 +9201,6 @@ export const PLUGIN_GRAPH = {
       "callerHandler": "retryPaymentWrites",
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Lock",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 101,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "retryPaymentWrites",
-      "callerPluginId": "",
-      "callee": "d.retryPaymentWrites",
       "file": "internal/daemon/dispatch_connect_payment.go",
       "line": 103,
       "kind": "direct",
@@ -8547,9 +9209,18 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "retryPaymentWrites",
       "callerPluginId": "",
-      "callee": "d.paymentRetryMu.Unlock",
+      "callee": "d.retryPaymentWrites",
       "file": "internal/daemon/dispatch_connect_payment.go",
       "line": 105,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "retryPaymentWrites",
+      "callerPluginId": "",
+      "callee": "d.paymentRetryMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 107,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8730,6 +9401,123 @@ export const PLUGIN_GRAPH = {
       "callee": "d.feedCollectors",
       "file": "internal/daemon/tasks_exec.go",
       "line": 104,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxAccess",
+      "callerPluginId": "",
+      "callee": "d.needInit",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 102,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxAccess",
+      "callerPluginId": "",
+      "callee": "d.needRunning",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 105,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxAccess",
+      "callerPluginId": "",
+      "callee": "d.needUnlocked",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 108,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxAuthValid",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 354,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxAuthValid",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 355,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxInstanceByID",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 344,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxInstanceByID",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 345,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxManifestRaw",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 558,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxManifestRaw",
+      "callerPluginId": "",
+      "callee": "d.currentWalletIdentity",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 558,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxManifestRaw",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.LaunchHistory",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 559,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxManifestRaw",
+      "callerPluginId": "",
+      "callee": "d.fetchSandboxFile",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 568,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxPrepareResponse",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 572,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sandboxPrepareResponse",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 574,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8936,7 +9724,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 722,
+      "line": 686,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8945,7 +9733,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 724,
+      "line": 688,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8954,7 +9742,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/daemon.go",
-      "line": 733,
+      "line": 697,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8963,7 +9751,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 741,
+      "line": 705,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8972,7 +9760,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.httpHandler",
       "file": "internal/daemon/daemon.go",
-      "line": 745,
+      "line": 709,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8981,7 +9769,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 753,
+      "line": 717,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8990,7 +9778,34 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 756,
+      "line": 720,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "settleSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 281,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "settleSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 283,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "settleSandboxInstance",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 302,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -8999,7 +9814,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 785,
+      "line": 774,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9008,7 +9823,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 787,
+      "line": 776,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9017,7 +9832,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.startMu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 681,
+      "line": 645,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9026,7 +9841,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.startMu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 682,
+      "line": 646,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9035,7 +9850,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.watchWg.Add",
       "file": "internal/daemon/daemon.go",
-      "line": 693,
+      "line": 657,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9044,7 +9859,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.watchWg.Done",
       "file": "internal/daemon/daemon.go",
-      "line": 695,
+      "line": 659,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9053,7 +9868,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.watchReload",
       "file": "internal/daemon/daemon.go",
-      "line": 696,
+      "line": 660,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9062,7 +9877,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.watchWg.Add",
       "file": "internal/daemon/daemon.go",
-      "line": 698,
+      "line": 662,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9071,7 +9886,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.watchWg.Done",
       "file": "internal/daemon/daemon.go",
-      "line": 700,
+      "line": 664,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9080,7 +9895,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.watchApprovalExpiry",
       "file": "internal/daemon/daemon.go",
-      "line": 701,
+      "line": 665,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9161,7 +9976,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 293,
+      "line": 285,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9170,7 +9985,34 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 294,
+      "line": 286,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "StatusSnapshot",
+      "callerPluginId": "",
+      "callee": "d.mu.Lock",
+      "file": "internal/daemon/dispatch.go",
+      "line": 145,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "StatusSnapshot",
+      "callerPluginId": "",
+      "callee": "d.mu.Unlock",
+      "file": "internal/daemon/dispatch.go",
+      "line": 150,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "StatusSnapshot",
+      "callerPluginId": "",
+      "callee": "d.store.Snapshot",
+      "file": "internal/daemon/dispatch.go",
+      "line": 157,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9179,7 +10021,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.dispatchMu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 310,
+      "line": 302,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9188,7 +10030,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.dispatchMu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 312,
+      "line": 304,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9197,7 +10039,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 111,
+      "line": 113,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9206,7 +10048,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryTimer.Stop",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 114,
+      "line": 116,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9215,7 +10057,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryMu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 117,
+      "line": 119,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9224,43 +10066,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.paymentRetryWg.Wait",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 118,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "SubscribeEvents",
-      "callerPluginId": "",
-      "callee": "d.events.Subscribe",
-      "file": "internal/daemon/inproc_source.go",
-      "line": 14,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "SubscribeEvents",
-      "callerPluginId": "",
-      "callee": "d.buildSnapshot",
-      "file": "internal/daemon/inproc_source.go",
-      "line": 15,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "SubscribeEvents",
-      "callerPluginId": "",
-      "callee": "d.events.Unsubscribe",
-      "file": "internal/daemon/inproc_source.go",
-      "line": 17,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "SubscribeEvents",
-      "callerPluginId": "",
-      "callee": "d.events.Unsubscribe",
-      "file": "internal/daemon/inproc_source.go",
-      "line": 20,
+      "line": 120,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9314,7 +10120,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Connections",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 356,
+      "line": 368,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9323,7 +10129,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 360,
+      "line": 372,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9332,7 +10138,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 363,
+      "line": 375,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9341,7 +10147,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Connections",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 365,
+      "line": 377,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9350,7 +10156,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Connections",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 368,
+      "line": 380,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9359,7 +10165,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.publishConnect",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 375,
+      "line": 387,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9404,7 +10210,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.unlockMu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 501,
+      "line": 472,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9413,7 +10219,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.unlockMu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 502,
+      "line": 473,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9422,7 +10228,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 503,
+      "line": 474,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9431,7 +10237,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 505,
+      "line": 476,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9440,7 +10246,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 509,
+      "line": 480,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9449,7 +10255,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 513,
+      "line": 484,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9458,7 +10264,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 516,
+      "line": 487,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9467,7 +10273,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/daemon.go",
-      "line": 530,
+      "line": 501,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9476,7 +10282,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.CompleteNetworkBinding",
       "file": "internal/daemon/daemon.go",
-      "line": 541,
+      "line": 512,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9485,7 +10291,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.chainClient",
       "file": "internal/daemon/daemon.go",
-      "line": 549,
+      "line": 520,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9494,7 +10300,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/daemon.go",
-      "line": 561,
+      "line": 531,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9503,7 +10309,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 564,
+      "line": 534,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9512,16 +10318,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 570,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "Unlock",
-      "callerPluginId": "",
-      "callee": "d.market.SetBuiltInDirectory",
-      "file": "internal/daemon/daemon.go",
-      "line": 579,
+      "line": 540,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9530,7 +10327,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/daemon.go",
-      "line": 590,
+      "line": 559,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9539,16 +10336,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isStopping",
       "file": "internal/daemon/daemon.go",
-      "line": 594,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "Unlock",
-      "callerPluginId": "",
-      "callee": "d.market.FirstSync",
-      "file": "internal/daemon/daemon.go",
-      "line": 599,
+      "line": 563,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9557,7 +10345,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.ensureSellerStarted",
       "file": "internal/daemon/daemon.go",
-      "line": 601,
+      "line": 567,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9566,7 +10354,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.ensureCollectorsStarted",
       "file": "internal/daemon/daemon.go",
-      "line": 602,
+      "line": 568,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9575,7 +10363,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.feedCollectors",
       "file": "internal/daemon/daemon.go",
-      "line": 603,
+      "line": 569,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9584,7 +10372,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.publishWallet",
       "file": "internal/daemon/daemon.go",
-      "line": 606,
+      "line": 572,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9593,7 +10381,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.startBalanceWatcher",
       "file": "internal/daemon/daemon.go",
-      "line": 607,
+      "line": 573,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9602,7 +10390,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isStopping",
       "file": "internal/daemon/daemon.go",
-      "line": 611,
+      "line": 577,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9611,7 +10399,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.startTask",
       "file": "internal/daemon/daemon.go",
-      "line": 614,
+      "line": 580,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9665,33 +10453,6 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 280,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "validateConnectAuth",
-      "callerPluginId": "",
-      "callee": "d.deployments.Identity",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 292,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "validateConnectAuth",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Generation",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 297,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "validateConnectAuth",
-      "callerPluginId": "",
-      "callee": "d.isInitialized",
-      "file": "internal/daemon/dispatch_connect.go",
       "line": 300,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
@@ -9699,34 +10460,16 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "validateConnectAuth",
       "callerPluginId": "",
-      "callee": "d.store.Snapshot",
+      "callee": "d.sandboxAuthValid",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 303,
+      "line": 311,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
     {
       "callerHandler": "validateConnectAuth",
       "callerPluginId": "",
-      "callee": "d.mu.Lock",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 307,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "validateConnectAuth",
-      "callerPluginId": "",
-      "callee": "d.mu.Unlock",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 309,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "validateConnectAuth",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Connections",
+      "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 314,
       "kind": "direct",
@@ -9735,9 +10478,54 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "validateConnectAuth",
       "callerPluginId": "",
-      "callee": "d.connectMgr.Connections",
+      "callee": "d.isInitialized",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 317,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "validateConnectAuth",
+      "callerPluginId": "",
+      "callee": "d.store.Snapshot",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 320,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "validateConnectAuth",
+      "callerPluginId": "",
+      "callee": "d.mu.Lock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 324,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "validateConnectAuth",
+      "callerPluginId": "",
+      "callee": "d.mu.Unlock",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 326,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "validateConnectAuth",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 331,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "validateConnectAuth",
+      "callerPluginId": "",
+      "callee": "d.connectMgr.Connections",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 334,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9746,7 +10534,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.AuthStore",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1029,
+      "line": 1033,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9755,7 +10543,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Generation",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1041,
+      "line": 1045,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9764,7 +10552,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.isInitialized",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1047,
+      "line": 1051,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9773,7 +10561,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.store.Snapshot",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1050,
+      "line": 1054,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9782,7 +10570,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Lock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1054,
+      "line": 1058,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9791,7 +10579,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.mu.Unlock",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1056,
+      "line": 1060,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9800,7 +10588,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Connections",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1064,
+      "line": 1068,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9809,7 +10597,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Connections",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1067,
+      "line": 1071,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9861,45 +10649,9 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "verifiedConnectSource",
       "callerPluginId": "",
-      "callee": "d.deployments.Identity",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 195,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "verifiedConnectSource",
-      "callerPluginId": "",
-      "callee": "d.deployments.WasDeploymentOrigin",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 198,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "verifyDirectoryFilesDeployment",
-      "callerPluginId": "",
-      "callee": "d.deployments.RecordBySeed",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 104,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "verifyDirectoryFilesDeployment",
-      "callerPluginId": "",
-      "callee": "d.connectMgr.Directory",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 126,
-      "kind": "direct",
-      "ownership": "daemon-shared-unconsolidated"
-    },
-    {
-      "callerHandler": "verifySeedPublication",
-      "callerPluginId": "",
-      "callee": "d.deployments.Install",
-      "file": "internal/daemon/market_manager.go",
-      "line": 72,
+      "callee": "d.sandboxInstanceByID",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 440,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9908,7 +10660,25 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.dispatchWg.Wait",
       "file": "internal/daemon/daemon.go",
-      "line": 321,
+      "line": 313,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "waitSandboxRunning",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Lock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 312,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "waitSandboxRunning",
+      "callerPluginId": "",
+      "callee": "d.sandboxMu.Unlock",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 313,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9917,7 +10687,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.sellerWg.Wait",
       "file": "internal/daemon/daemon.go",
-      "line": 337,
+      "line": 329,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9926,7 +10696,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.sweepExpiredApprovals",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 345,
+      "line": 357,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9935,7 +10705,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 346,
+      "line": 358,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9944,7 +10714,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.connectMgr.Queue",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 347,
+      "line": 359,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9953,7 +10723,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.sweepInvalidConnections",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 349,
+      "line": 361,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -10015,7 +10785,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 58,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 445
+        "implLine": 449
       }
     },
     {
@@ -10027,7 +10797,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_collector.go",
         "regLine": 30,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 579
+        "implLine": 583
       }
     },
     {
@@ -10041,7 +10811,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_collector.go",
         "regLine": 22,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 563
+        "implLine": 567
       }
     },
     {
@@ -10055,7 +10825,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_collector.go",
         "regLine": 38,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 592
+        "implLine": 596
       }
     },
     {
@@ -10069,7 +10839,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_collector.go",
         "regLine": 18,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 556
+        "implLine": 560
       }
     },
     {
@@ -10083,7 +10853,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_collector.go",
         "regLine": 42,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 599
+        "implLine": 603
       }
     },
     {
@@ -10097,7 +10867,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_collector.go",
         "regLine": 14,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 549
+        "implLine": 553
       }
     },
     {
@@ -10114,7 +10884,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_protocol.go",
         "regLine": 34,
         "implFile": "internal/daemon/dispatch_connect.go",
-        "implLine": 140
+        "implLine": 160
       }
     },
     {
@@ -10128,7 +10898,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_protocol.go",
         "regLine": 14,
         "implFile": "internal/daemon/dispatch_connect.go",
-        "implLine": 50
+        "implLine": 70
       }
     },
     {
@@ -10136,7 +10906,8 @@ export const PLUGIN_GRAPH = {
       "method": "connect.apps.list",
       "webCallIndexes": [
         11,
-        12
+        12,
+        13
       ],
       "goHandler": {
         "handler": "opConnectAppsList",
@@ -10155,7 +10926,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_protocol.go",
         "regLine": 22,
         "implFile": "internal/daemon/dispatch_connect.go",
-        "implLine": 89
+        "implLine": 109
       }
     },
     {
@@ -10167,7 +10938,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_protocol.go",
         "regLine": 26,
         "implFile": "internal/daemon/dispatch_connect.go",
-        "implLine": 109
+        "implLine": 129
       }
     },
     {
@@ -10179,130 +10950,90 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_protocol.go",
         "regLine": 18,
         "implFile": "internal/daemon/dispatch_connect.go",
-        "implLine": 65
+        "implLine": 85
       }
     },
     {
       "pluginId": "protocol",
       "method": "connect.connection.pause",
       "webCallIndexes": [
-        13
+        14
       ],
       "goHandler": {
         "handler": "opConnectConnectionPause",
         "regFile": "internal/daemon/plugin_protocol.go",
         "regLine": 74,
         "implFile": "internal/daemon/dispatch_connect_apps.go",
-        "implLine": 310
+        "implLine": 304
       }
     },
     {
       "pluginId": "apps",
-      "method": "connect.deployment.install",
-      "webCallIndexes": [],
-      "goHandler": {
-        "handler": "opConnectDeploymentInstall",
-        "regFile": "internal/daemon/plugin_apps.go",
-        "regLine": 50,
-        "implFile": "internal/daemon/dispatch_connect_deployment.go",
-        "implLine": 136
-      }
-    },
-    {
-      "pluginId": "apps",
-      "method": "connect.deployment.list",
+      "method": "connect.files.abort",
       "webCallIndexes": [
-        14
+        15,
+        16,
+        17
       ],
       "goHandler": {
-        "handler": "opConnectDeploymentList",
+        "handler": "opConnectFilesAbort",
         "regFile": "internal/daemon/plugin_apps.go",
-        "regLine": 74,
-        "implFile": "internal/daemon/dispatch_connect_deployment.go",
-        "implLine": 180
+        "regLine": 56,
+        "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+        "implLine": 725
       }
     },
     {
       "pluginId": "apps",
-      "method": "connect.deployment.start",
-      "webCallIndexes": [],
+      "method": "connect.files.chunk",
+      "webCallIndexes": [
+        18
+      ],
       "goHandler": {
-        "handler": "opConnectDeploymentStart",
+        "handler": "opConnectFilesChunk",
         "regFile": "internal/daemon/plugin_apps.go",
-        "regLine": 58,
-        "implFile": "internal/daemon/dispatch_connect_deployment.go",
-        "implLine": 151
+        "regLine": 41,
+        "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+        "implLine": 663
       }
     },
     {
       "pluginId": "apps",
-      "method": "connect.deployment.stop",
-      "webCallIndexes": [],
+      "method": "connect.files.finish",
+      "webCallIndexes": [
+        19
+      ],
       "goHandler": {
-        "handler": "opConnectDeploymentStop",
+        "handler": "opConnectFilesFinish",
         "regFile": "internal/daemon/plugin_apps.go",
-        "regLine": 66,
-        "implFile": "internal/daemon/dispatch_connect_deployment.go",
-        "implLine": 171
+        "regLine": 48,
+        "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+        "implLine": 687
       }
     },
     {
       "pluginId": "apps",
-      "method": "connect.directory.favorite",
-      "webCallIndexes": [],
+      "method": "connect.files.prepare",
+      "webCallIndexes": [
+        20,
+        21,
+        22
+      ],
       "goHandler": {
-        "handler": "opConnectDirectoryFavorite",
+        "handler": "opConnectFilesPrepare",
         "regFile": "internal/daemon/plugin_apps.go",
         "regLine": 34,
-        "implFile": "internal/daemon/dispatch_connect_directory.go",
-        "implLine": 52
-      }
-    },
-    {
-      "pluginId": "apps",
-      "method": "connect.directory.list",
-      "webCallIndexes": [
-        15
-      ],
-      "goHandler": {
-        "handler": "opConnectDirectoryList",
-        "regFile": "internal/daemon/plugin_apps.go",
-        "regLine": 22,
-        "implFile": "internal/daemon/dispatch_connect_directory.go",
-        "implLine": 13
-      }
-    },
-    {
-      "pluginId": "apps",
-      "method": "connect.directory.remove",
-      "webCallIndexes": [],
-      "goHandler": {
-        "handler": "opConnectDirectoryRemove",
-        "regFile": "internal/daemon/plugin_apps.go",
-        "regLine": 26,
-        "implFile": "internal/daemon/dispatch_connect_directory.go",
-        "implLine": 38
-      }
-    },
-    {
-      "pluginId": "apps",
-      "method": "connect.directory.select",
-      "webCallIndexes": [],
-      "goHandler": {
-        "handler": "opConnectDirectorySelect",
-        "regFile": "internal/daemon/plugin_apps.go",
-        "regLine": 42,
-        "implFile": "internal/daemon/dispatch_connect_directory.go",
-        "implLine": 63
+        "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+        "implLine": 616
       }
     },
     {
       "pluginId": "protocol",
       "method": "connect.history.list",
       "webCallIndexes": [
-        16,
-        17,
-        18
+        23,
+        24,
+        25
       ],
       "goHandler": {
         "handler": "opConnectHistoryList",
@@ -10316,105 +11047,47 @@ export const PLUGIN_GRAPH = {
       "pluginId": "apps",
       "method": "connect.launch.issue",
       "webCallIndexes": [
-        19
+        26
       ],
       "goHandler": {
         "handler": "opConnectLaunchIssue",
         "regFile": "internal/daemon/plugin_apps.go",
         "regLine": 14,
         "implFile": "internal/daemon/dispatch_connect.go",
-        "implLine": 761
+        "implLine": 832
       }
     },
     {
-      "pluginId": "market",
-      "method": "connect.market.add",
-      "webCallIndexes": [],
+      "pluginId": "apps",
+      "method": "connect.launcher.list",
+      "webCallIndexes": [
+        27
+      ],
       "goHandler": {
-        "handler": "opConnectMarketAdd",
-        "regFile": "internal/daemon/plugin_market.go",
-        "regLine": 43,
-        "implFile": "internal/daemon/dispatch_market.go",
-        "implLine": 70
+        "handler": "opConnectLauncherList",
+        "regFile": "internal/daemon/plugin_apps.go",
+        "regLine": 22,
+        "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+        "implLine": 733
       }
     },
     {
-      "pluginId": "market",
-      "method": "connect.market.configure",
+      "pluginId": "apps",
+      "method": "connect.launcher.remove",
       "webCallIndexes": [],
       "goHandler": {
-        "handler": "opConnectMarketConfigure",
-        "regFile": "internal/daemon/plugin_market.go",
-        "regLine": 27,
-        "implFile": "internal/daemon/dispatch_market.go",
-        "implLine": 49
-      }
-    },
-    {
-      "pluginId": "market",
-      "method": "connect.market.discard",
-      "webCallIndexes": [],
-      "goHandler": {
-        "handler": "opConnectMarketDiscard",
-        "regFile": "internal/daemon/plugin_market.go",
-        "regLine": 35,
-        "implFile": "internal/daemon/dispatch_market.go",
-        "implLine": 59
-      }
-    },
-    {
-      "pluginId": "market",
-      "method": "connect.market.remove",
-      "webCallIndexes": [],
-      "goHandler": {
-        "handler": "opConnectMarketRemove",
-        "regFile": "internal/daemon/plugin_market.go",
-        "regLine": 51,
-        "implFile": "internal/daemon/dispatch_market.go",
-        "implLine": 84
-      }
-    },
-    {
-      "pluginId": "market",
-      "method": "connect.market.retry",
-      "webCallIndexes": [],
-      "goHandler": {
-        "handler": "opConnectMarketRetry",
-        "regFile": "internal/daemon/plugin_market.go",
-        "regLine": 59,
-        "implFile": "internal/daemon/dispatch_market.go",
-        "implLine": 95
-      }
-    },
-    {
-      "pluginId": "market",
-      "method": "connect.market.state",
-      "webCallIndexes": [],
-      "goHandler": {
-        "handler": "opConnectMarketState",
-        "regFile": "internal/daemon/plugin_market.go",
-        "regLine": 15,
-        "implFile": "internal/daemon/dispatch_market.go",
-        "implLine": 19
-      }
-    },
-    {
-      "pluginId": "market",
-      "method": "connect.market.sync",
-      "webCallIndexes": [],
-      "goHandler": {
-        "handler": "opConnectMarketSync",
-        "regFile": "internal/daemon/plugin_market.go",
-        "regLine": 19,
-        "implFile": "internal/daemon/dispatch_market.go",
-        "implLine": 29
+        "handler": "opConnectLauncherRemove",
+        "regFile": "internal/daemon/plugin_apps.go",
+        "regLine": 26,
+        "implFile": "internal/daemon/dispatch_connect_sandbox.go",
+        "implLine": 819
       }
     },
     {
       "pluginId": "protocol",
       "method": "connect.permissions.list",
       "webCallIndexes": [
-        20
+        28
       ],
       "goHandler": {
         "handler": "opConnectPermissionsList",
@@ -10440,18 +11113,18 @@ export const PLUGIN_GRAPH = {
       "pluginId": "protocol",
       "method": "connect.request.exec",
       "webCallIndexes": [
-        21,
-        22,
-        23,
-        24,
-        25
+        29,
+        30,
+        31,
+        32,
+        33
       ],
       "goHandler": {
         "handler": "opConnectExec",
         "regFile": "internal/daemon/plugin_protocol.go",
         "regLine": 42,
         "implFile": "internal/daemon/dispatch_connect.go",
-        "implLine": 399
+        "implLine": 410
       }
     },
     {
@@ -10463,49 +11136,49 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_background.go",
         "regLine": 55,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 776
+        "implLine": 780
       }
     },
     {
       "pluginId": "sell",
       "method": "files.browse",
       "webCallIndexes": [
-        26
+        34
       ],
       "goHandler": {
         "handler": "opBrowse",
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 50,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 430
+        "implLine": 434
       }
     },
     {
       "pluginId": "sell",
       "method": "files.list",
       "webCallIndexes": [
-        27
+        35
       ],
       "goHandler": {
         "handler": "opFilesList",
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 46,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 389
+        "implLine": 393
       }
     },
     {
       "pluginId": "vault",
       "method": "info.get",
       "webCallIndexes": [
-        28
+        36
       ],
       "goHandler": {
         "handler": "opInfo",
         "regFile": "internal/daemon/plugin_vault.go",
         "regLine": 18,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 169
+        "implLine": 173
       }
     },
     {
@@ -10536,7 +11209,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "background",
       "method": "plugins.inspect",
       "webCallIndexes": [
-        29
+        37
       ],
       "goHandler": {
         "handler": "opPluginsInspect",
@@ -10555,7 +11228,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 76,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 634
+        "implLine": 638
       }
     },
     {
@@ -10567,7 +11240,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 92,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 695
+        "implLine": 699
       }
     },
     {
@@ -10579,7 +11252,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 68,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 606
+        "implLine": 610
       }
     },
     {
@@ -10591,70 +11264,70 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 84,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 678
+        "implLine": 682
       }
     },
     {
       "pluginId": "sell",
       "method": "roots.add",
       "webCallIndexes": [
-        30
+        38
       ],
       "goHandler": {
         "handler": "opRootsAdd",
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 22,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 247
+        "implLine": 251
       }
     },
     {
       "pluginId": "sell",
       "method": "roots.list",
       "webCallIndexes": [
-        31
+        39
       ],
       "goHandler": {
         "handler": "opRootsList",
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 18,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 221
+        "implLine": 225
       }
     },
     {
       "pluginId": "sell",
       "method": "roots.remove",
       "webCallIndexes": [
-        32
+        40
       ],
       "goHandler": {
         "handler": "opRootsRemove",
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 30,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 295
+        "implLine": 299
       }
     },
     {
       "pluginId": "sell",
       "method": "roots.setDefault",
       "webCallIndexes": [
-        33
+        41
       ],
       "goHandler": {
         "handler": "opRootsSetDefault",
         "regFile": "internal/daemon/plugin_sell.go",
         "regLine": 38,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 351
+        "implLine": 355
       }
     },
     {
       "pluginId": "background",
       "method": "settings.arbitration.list",
       "webCallIndexes": [
-        34
+        42
       ],
       "goHandler": null
     },
@@ -10662,7 +11335,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "background",
       "method": "settings.arbitration.test",
       "webCallIndexes": [
-        35
+        43
       ],
       "goHandler": null
     },
@@ -10670,87 +11343,87 @@ export const PLUGIN_GRAPH = {
       "pluginId": "background",
       "method": "settings.get",
       "webCallIndexes": [
-        36,
-        37,
-        38
+        44,
+        45,
+        46
       ],
       "goHandler": {
         "handler": "opSettingsGet",
         "regFile": "internal/daemon/plugin_background.go",
         "regLine": 14,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 464
+        "implLine": 468
       }
     },
     {
       "pluginId": "background",
       "method": "settings.reset",
       "webCallIndexes": [
-        39
+        47
       ],
       "goHandler": {
         "handler": "opSettingsReset",
         "regFile": "internal/daemon/plugin_background.go",
         "regLine": 47,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 522
+        "implLine": 526
       }
     },
     {
       "pluginId": "background",
       "method": "settings.update",
       "webCallIndexes": [
-        40
+        48
       ],
       "goHandler": {
         "handler": "opSettingsUpdate",
         "regFile": "internal/daemon/plugin_background.go",
         "regLine": 39,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 475
+        "implLine": 479
       }
     },
     {
       "pluginId": "vault",
       "method": "status.get",
       "webCallIndexes": [
-        41,
-        42
+        49,
+        50
       ],
       "goHandler": {
         "handler": "opStatus",
         "regFile": "internal/daemon/plugin_vault.go",
         "regLine": 14,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 140
+        "implLine": 139
       }
     },
     {
       "pluginId": "download",
       "method": "tasks.cancel",
       "webCallIndexes": [
-        43
+        51
       ],
       "goHandler": {
         "handler": "opTasksCancel",
         "regFile": "internal/daemon/plugin_download.go",
         "regLine": 34,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 762
+        "implLine": 766
       }
     },
     {
       "pluginId": "download",
       "method": "tasks.create",
       "webCallIndexes": [
-        44
+        52
       ],
       "goHandler": {
         "handler": "opTasksCreate",
         "regFile": "internal/daemon/plugin_download.go",
         "regLine": 18,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 722
+        "implLine": 726
       }
     },
     {
@@ -10762,21 +11435,21 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_download.go",
         "regLine": 26,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 743
+        "implLine": 747
       }
     },
     {
       "pluginId": "download",
       "method": "tasks.list",
       "webCallIndexes": [
-        45
+        53
       ],
       "goHandler": {
         "handler": "opTasksList",
         "regFile": "internal/daemon/plugin_download.go",
         "regLine": 14,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 715
+        "implLine": 719
       }
     },
     {
@@ -10788,7 +11461,7 @@ export const PLUGIN_GRAPH = {
         "regFile": "internal/daemon/plugin_download.go",
         "regLine": 42,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 743
+        "implLine": 747
       }
     },
     {
@@ -10807,7 +11480,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "vault",
       "method": "wallet.import",
       "webCallIndexes": [
-        46
+        54
       ],
       "goHandler": {
         "handler": "opWalletImport",
@@ -10821,14 +11494,14 @@ export const PLUGIN_GRAPH = {
       "pluginId": "vault",
       "method": "wallet.unlock",
       "webCallIndexes": [
-        47
+        55
       ],
       "goHandler": {
         "handler": "opUnlock",
         "regFile": "internal/daemon/plugin_vault.go",
         "regLine": 22,
         "implFile": "internal/daemon/dispatch.go",
-        "implLine": 201
+        "implLine": 205
       }
     }
   ],
@@ -10864,14 +11537,14 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/daemon.go",
-      "line": 411,
+      "line": 399,
       "caller": "close",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/daemon.go",
-      "line": 770,
+      "line": 734,
       "caller": "ServeHTTP",
       "reason": "chained-call-target-unresolved"
     },
@@ -11004,28 +11677,28 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 347,
+      "line": 359,
       "caller": "watchApprovalExpiry",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 360,
+      "line": 372,
       "caller": "sweepInvalidConnections",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 365,
+      "line": 377,
       "caller": "sweepInvalidConnections",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_approval.go",
-      "line": 368,
+      "line": 380,
       "caller": "sweepInvalidConnections",
       "reason": "chained-call-target-unresolved"
     },
@@ -11046,43 +11719,43 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 251,
+      "line": 241,
       "caller": "opConnectAppsList",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 255,
+      "line": 247,
       "caller": "opConnectAppsList",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 258,
+      "line": 266,
       "caller": "opConnectAppsList",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 272,
+      "line": 271,
       "caller": "opConnectAppsList",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 277,
+      "line": 287,
       "caller": "opConnectAppsList",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 293,
-      "caller": "opConnectAppsList",
+      "line": 314,
+      "caller": "opConnectConnectionPause",
       "reason": "chained-call-target-unresolved"
     },
     {
@@ -11095,141 +11768,22 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 326,
-      "caller": "opConnectConnectionPause",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_apps.go",
-      "line": 329,
+      "line": 323,
       "caller": "opConnectConnectionPause",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 38,
+      "line": 44,
       "caller": "execIdentityGet",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_business.go",
-      "line": 98,
+      "line": 104,
       "caller": "execIntentSign",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 40,
-      "caller": "downloadDeploymentFile",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 63,
-      "caller": "invalidateDeployment",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 64,
-      "caller": "invalidateDeployment",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 69,
-      "caller": "invalidateDeployment",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 70,
-      "caller": "invalidateDeployment",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 72,
-      "caller": "invalidateDeployment",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 77,
-      "caller": "invalidateDeployment",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 79,
-      "caller": "invalidateDeployment",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_deployment.go",
-      "line": 126,
-      "caller": "verifyDirectoryFilesDeployment",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 17,
-      "caller": "opConnectDirectoryList",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 20,
-      "caller": "opConnectDirectoryList",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 26,
-      "caller": "opConnectDirectoryList",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 45,
-      "caller": "opConnectDirectoryRemove",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 56,
-      "caller": "opConnectDirectoryFavorite",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_directory.go",
-      "line": 70,
-      "caller": "opConnectDirectorySelect",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 81,
-      "caller": "retryPaymentWrites",
       "reason": "chained-call-target-unresolved"
     },
     {
@@ -11242,154 +11796,196 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 485,
+      "line": 85,
+      "caller": "retryPaymentWrites",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 182,
+      "caller": "releaseFrozenPaymentsForAppDelete",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 184,
+      "caller": "releaseFrozenPaymentsForAppDelete",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 193,
+      "caller": "releaseFrozenPaymentsForAppDelete",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 290,
+      "caller": "paymentResultFromRecord",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 348,
       "caller": "opConnectPaymentPay",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 511,
+      "line": 407,
       "caller": "opConnectPaymentPay",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 515,
+      "line": 431,
       "caller": "opConnectPaymentPay",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 568,
+      "line": 435,
       "caller": "opConnectPaymentPay",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 572,
+      "line": 488,
       "caller": "opConnectPaymentPay",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 630,
+      "line": 492,
       "caller": "opConnectPaymentPay",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 634,
+      "line": 553,
       "caller": "opConnectPaymentPay",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 637,
+      "line": 557,
       "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 560,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 576,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 587,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 588,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 595,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 602,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 609,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 616,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 617,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 622,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 625,
+      "caller": "opConnectPaymentPay",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 649,
+      "caller": "failClaimedNotSigned",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
       "line": 653,
-      "caller": "opConnectPaymentPay",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 664,
-      "caller": "opConnectPaymentPay",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 665,
-      "caller": "opConnectPaymentPay",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 672,
-      "caller": "opConnectPaymentPay",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 679,
-      "caller": "opConnectPaymentPay",
+      "caller": "failClaimedNotSigned",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
       "line": 686,
-      "caller": "opConnectPaymentPay",
+      "caller": "recheckQuoteAtExecution",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 693,
-      "caller": "opConnectPaymentPay",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 694,
-      "caller": "opConnectPaymentPay",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 699,
-      "caller": "opConnectPaymentPay",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 702,
-      "caller": "opConnectPaymentPay",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 726,
-      "caller": "failClaimedNotSigned",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 730,
-      "caller": "failClaimedNotSigned",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 869,
-      "caller": "execPaymentApproved",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 927,
+      "line": 936,
       "caller": "execPaymentApproved",
       "reason": "chained-call-target-unresolved"
     },
@@ -11403,14 +11999,7 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 956,
-      "caller": "execPaymentApproved",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 974,
+      "line": 975,
       "caller": "execPaymentApproved",
       "reason": "chained-call-target-unresolved"
     },
@@ -11424,203 +12013,357 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 997,
+      "caller": "execPaymentApproved",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
       "line": 1002,
+      "caller": "execPaymentApproved",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_payment.go",
+      "line": 1019,
       "caller": "convergePaymentNotSigned",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1029,
+      "line": 1033,
       "caller": "validatePaymentAuth",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1064,
+      "line": 1068,
       "caller": "validatePaymentAuth",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1067,
+      "line": 1071,
       "caller": "validatePaymentAuth",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1172,
+      "line": 1176,
       "caller": "opConnectPaymentStatus",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1196,
+      "line": 1200,
       "caller": "rejectPaymentByApproval",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect_payment.go",
-      "line": 1206,
+      "line": 1210,
       "caller": "rejectPaymentByApproval",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 55,
-      "caller": "opConnectApprovalsList",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 49,
+      "caller": "downloadDeploymentFile",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 70,
-      "caller": "opConnectBindingsList",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 149,
+      "caller": "prepareSandbox",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 159,
+      "caller": "prepareSandbox",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 193,
+      "caller": "prepareSandbox",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 197,
+      "caller": "prepareSandbox",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 234,
+      "caller": "prepareSandbox",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 236,
+      "caller": "prepareSandbox",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 332,
+      "caller": "checkURLLoginAllowedLocked",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 336,
+      "caller": "checkURLLoginAllowedLocked",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 402,
+      "caller": "abortSandboxInstance",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 407,
+      "caller": "abortSandboxInstance",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 408,
+      "caller": "abortSandboxInstance",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 410,
+      "caller": "abortSandboxInstance",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 415,
+      "caller": "abortSandboxInstance",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 417,
+      "caller": "abortSandboxInstance",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 469,
+      "caller": "ensureBuiltinApps",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 538,
+      "caller": "recordLaunchSuccess",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 553,
+      "caller": "recordLaunchSuccess",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 559,
+      "caller": "sandboxManifestRaw",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 709,
+      "caller": "opConnectFilesFinish",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 745,
+      "caller": "opConnectLauncherList",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect_sandbox.go",
+      "line": 833,
+      "caller": "opConnectLauncherRemove",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
       "line": 75,
+      "caller": "opConnectApprovalsList",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 90,
       "caller": "opConnectBindingsList",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 93,
+      "line": 95,
+      "caller": "opConnectBindingsList",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 113,
       "caller": "opConnectAuthList",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 119,
+      "line": 139,
       "caller": "opConnectAuthRevoke",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 121,
+      "line": 141,
       "caller": "opConnectAuthRevoke",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 128,
+      "line": 148,
       "caller": "opConnectAuthRevoke",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 130,
+      "line": 150,
       "caller": "opConnectAuthRevoke",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 160,
+      "line": 180,
       "caller": "opConnectApprovalsDecide",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 183,
+      "line": 203,
       "caller": "opConnectApprovalsDecide",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 195,
+      "line": 215,
       "caller": "opConnectApprovalsDecide",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 225,
+      "line": 245,
       "caller": "opConnectApprovalsDecide",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 238,
+      "line": 258,
       "caller": "opConnectApprovalsDecide",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 280,
+      "line": 300,
       "caller": "validateConnectAuth",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 314,
+      "line": 331,
       "caller": "validateConnectAuth",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 317,
+      "line": 334,
       "caller": "validateConnectAuth",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 332,
+      "line": 349,
       "caller": "lookupValidAuth",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 377,
+      "line": 391,
       "caller": "recheckAuthLive",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 422,
+      "line": 433,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 429,
-      "caller": "opConnectExec",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 435,
-      "caller": "opConnectExec",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 438,
+      "line": 440,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
@@ -11634,126 +12377,133 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 456,
+      "line": 467,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 547,
+      "line": 472,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 563,
+      "line": 479,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 599,
+      "line": 592,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 601,
+      "line": 609,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 611,
+      "line": 610,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 614,
+      "line": 620,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 619,
+      "line": 656,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 720,
+      "line": 658,
       "caller": "opConnectExec",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 813,
+      "line": 668,
+      "caller": "opConnectExec",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 671,
+      "caller": "opConnectExec",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 676,
+      "caller": "opConnectExec",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 791,
+      "caller": "opConnectExec",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 864,
       "caller": "opConnectLaunchIssue",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 855,
+      "line": 876,
+      "caller": "opConnectLaunchIssue",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 921,
       "caller": "execConnectLaunch",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 859,
+      "line": 925,
       "caller": "execConnectLaunch",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 907,
+      "line": 973,
       "caller": "execConnectLaunch",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 918,
-      "caller": "execConnectLaunch",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 930,
-      "caller": "execConnectLaunch",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 960,
-      "caller": "execConnectLaunch",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 964,
-      "caller": "execConnectLaunch",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/dispatch_connect.go",
-      "line": 985,
+      "line": 984,
       "caller": "execConnectLaunch",
       "reason": "chained-call-target-unresolved"
     },
@@ -11767,29 +12517,92 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1062,
+      "line": 1014,
+      "caller": "execConnectLaunch",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1017,
+      "caller": "execConnectLaunch",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1049,
+      "caller": "execConnectLaunch",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1073,
+      "caller": "execConnectLaunch",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1078,
+      "caller": "execConnectLaunch",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1144,
       "caller": "execConnectMethod",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1105,
+      "line": 1183,
       "caller": "execConnectMethod",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1109,
+      "line": 1186,
       "caller": "execConnectMethod",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "go",
       "file": "internal/daemon/dispatch_connect.go",
-      "line": 1125,
+      "line": 1202,
       "caller": "execConnectMethod",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1212,
+      "caller": "execConnectMethod",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1239,
+      "caller": "execConnectMethod",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1359,
+      "caller": "claimApprovalExecution",
+      "reason": "chained-call-target-unresolved"
+    },
+    {
+      "side": "go",
+      "file": "internal/daemon/dispatch_connect.go",
+      "line": 1364,
+      "caller": "claimApprovalExecution",
       "reason": "chained-call-target-unresolved"
     },
     {
@@ -11809,7 +12622,7 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/dispatch.go",
-      "line": 132,
+      "line": 131,
       "caller": "Dispatch",
       "reason": "chained-call-target-unresolved"
     },
@@ -11825,27 +12638,6 @@ export const PLUGIN_GRAPH = {
       "file": "internal/daemon/live_publish.go",
       "line": 261,
       "caller": "livePublishCommand",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/market_manager.go",
-      "line": 51,
-      "caller": "appHasUsage",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/market_manager.go",
-      "line": 56,
-      "caller": "appHasUsage",
-      "reason": "chained-call-target-unresolved"
-    },
-    {
-      "side": "go",
-      "file": "internal/daemon/market_manager.go",
-      "line": 61,
-      "caller": "appHasUsage",
       "reason": "chained-call-target-unresolved"
     },
     {
@@ -11949,22 +12741,15 @@ export const PLUGIN_GRAPH = {
     {
       "side": "go",
       "file": "internal/daemon/ws_server.go",
-      "line": 599,
+      "line": 600,
       "caller": "cleanup",
       "reason": "chained-call-target-unresolved"
     },
     {
       "side": "web",
       "file": "web/src/appMarket.jsx",
-      "line": 9,
+      "line": 10,
       "caller": "appCall",
-      "reason": "dynamic-method-argument"
-    },
-    {
-      "side": "web",
-      "file": "web/src/overviewApps.jsx",
-      "line": 49,
-      "caller": "launch",
       "reason": "dynamic-method-argument"
     },
     {

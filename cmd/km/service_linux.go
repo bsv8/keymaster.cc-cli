@@ -230,7 +230,7 @@ func serviceInstall(globalDataDir string, args []string) int {
 		return privilegedInstallOrUpgrade(layout, exe, target, out)
 	}
 	// Non-root verification path: write the unit for inspection only.
-	// Activation below warns without systemd and keeps exit 0.
+	// A custom unit file is never activated.
 	target = exe
 	unit := renderUnit(target, layout.Dir)
 	if err := writeFileAtomic(out, []byte(unit), 0o644); err != nil {
@@ -374,6 +374,9 @@ func restoreAfterFailure(target, backup, unitOut, unitBackup string, unitReplace
 // the pre-upgrade files ("" when nothing was replaced); failures roll back
 // and return a non-zero exit code.
 func activateUnitAfterInstall(layoutHasInit, layoutHasWallet bool, target, dataDir, backup, unitBackup string, unitReplaced bool, unitOut string) int {
+	if unitOut != defaultUnitPath() {
+		return exitOK
+	}
 	if layoutHasInit {
 		fmt.Println("检测到已初始化钱包，升级保留钱包/info/settings 及全部业务数据。")
 		if combined, err := exec.Command("systemctl", "daemon-reload").CombinedOutput(); err != nil {
@@ -381,10 +384,6 @@ func activateUnitAfterInstall(layoutHasInit, layoutHasWallet bool, target, dataD
 			if backup != "" || unitBackup != "" {
 				restoreAfterFailure(target, backup, unitOut, unitBackup, unitReplaced)
 				return exitError
-			}
-			if unitOut != defaultUnitPath() {
-				// Verification output only: warn and succeed.
-				return exitOK
 			}
 			fmt.Fprintln(os.Stderr, "km: 请手动执行 systemctl daemon-reload && systemctl enable --now km")
 			return exitError
@@ -405,7 +404,7 @@ func activateUnitAfterInstall(layoutHasInit, layoutHasWallet bool, target, dataD
 				restoreAfterFailure(target, backup, unitOut, unitBackup, unitReplaced)
 				return exitError
 			}
-			fmt.Println("已重启后台（仅启动 km daemon，锁定状态，需 km unlock）")
+			fmt.Println("已重启后台（由 Keyora 提供 KeyHold 解密密码）")
 			return exitOK
 		}
 		if combined, err := exec.Command("systemctl", "enable", "--now", "km").CombinedOutput(); err != nil {
@@ -418,7 +417,7 @@ func activateUnitAfterInstall(layoutHasInit, layoutHasWallet bool, target, dataD
 			restoreAfterFailure(target, backup, unitOut, unitBackup, unitReplaced)
 			return exitError
 		}
-		fmt.Println("已执行: systemctl daemon-reload && systemctl enable --now km（仅启动 km daemon，锁定状态，需 km unlock）")
+		fmt.Println("已执行: systemctl daemon-reload && systemctl enable --now km（由 Keyora 提供 KeyHold 解密密码）")
 		return exitOK
 	}
 	if layoutHasWallet {
@@ -426,7 +425,7 @@ func activateUnitAfterInstall(layoutHasInit, layoutHasWallet bool, target, dataD
 		fmt.Printf("  sudo -u km %s daemon --data-dir %s\n", target, dataDir)
 		return exitOK
 	}
-	fmt.Println("尚未初始化：先启动后台再用浏览器完成初始化，然后启用服务：")
+	fmt.Println("尚未初始化：先启动后台，在浏览器完成初始化，然后停止后台，在 Keyora 配置 WALLET_PASSWORD 和应用令牌后启用服务：")
 	fmt.Printf("  sudo -u km %s daemon --data-dir %s\n", target, dataDir)
 	return exitOK
 }

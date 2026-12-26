@@ -22,7 +22,6 @@ type Child struct {
 	exited error // process result once finished (nil only on clean exit 0)
 
 	readyCh chan struct{}
-	ready   bool
 
 	logf func(format string, args ...any)
 }
@@ -59,8 +58,10 @@ func Start(exePath string, onAction func(Action), logf func(string, ...any)) (*C
 		readyCh: make(chan struct{}),
 		logf:    logf,
 	}
-	go c.readLoop(stdout, onAction)
-	go c.waitLoop()
+	go func() {
+		c.readLoop(stdout, onAction)
+		c.waitLoop()
+	}()
 	return c, nil
 }
 
@@ -70,11 +71,11 @@ func (c *Child) readLoop(r io.Reader, onAction func(Action)) {
 	for {
 		m, err := fr.Next()
 		if err != nil {
-			if !isEOF(err) {
+			if _, invalid := err.(*FrameError); invalid {
 				c.logf("tray: 忽略损坏帧: %v", err)
 				continue
 			}
-			c.finish(fmt.Errorf("tray: 子进程管道关闭"))
+			// Wait owns the exit result. EOF also occurs on normal shutdown.
 			return
 		}
 		switch m.Type {
@@ -93,16 +94,6 @@ func (c *Child) readLoop(r io.Reader, onAction func(Action)) {
 			c.logf("tray: 忽略未知消息类型: %q", m.Type)
 		}
 	}
-}
-
-func isEOF(err error) bool {
-	if err == io.EOF {
-		return true
-	}
-	if err == io.ErrUnexpectedEOF {
-		return true
-	}
-	return false
 }
 
 func (c *Child) waitLoop() {
@@ -201,11 +192,11 @@ type Action string
 // Status describes what the tray shows. It is a full snapshot; the child
 // keeps no diff state.
 type Status struct {
-	State    string // locked | unlocked | restarting | stopping
-	Locked   bool
-	Network  string
-	APIAddr  string // "127.0.0.1:PORT" or "" when none
-	Detail   string
+	State   string // uninitialized | locked | unlocked | restarting | stopping
+	Locked  bool
+	Network string
+	APIAddr string // "127.0.0.1:PORT" or "" when none
+	Detail  string
 }
 
 // StatusMessage builds the wire message for s.
@@ -215,11 +206,11 @@ func StatusMessage(s Status) Message {
 		state = "locked"
 	}
 	return Message{
-		Type:     MsgStatus,
-		State:    state,
-		Locked:   s.Locked,
-		Network:  s.Network,
-		APIAddr:  s.APIAddr,
-				Detail:   s.Detail,
+		Type:    MsgStatus,
+		State:   state,
+		Locked:  s.Locked,
+		Network: s.Network,
+		APIAddr: s.APIAddr,
+		Detail:  s.Detail,
 	}
 }

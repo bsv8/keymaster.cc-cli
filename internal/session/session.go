@@ -1,13 +1,4 @@
-// Package session 是 CLI 与未来 GUI 共用的前端会话层：统一处理后台连接、
-// 三级回退、密码输入、后台所有权与清理。命令或视图只负责交互，不直接
-// 操作后台业务对象。
-//
-// 新会话依次尝试：① 显式 --api → ② 本机 settings/overrides.json 端口对应地址 →
-// ③ 独占启动内嵌后台。仅连接失败时尝试下一级；业务错误、钱包锁定、
-// 协议不兼容、配置损坏、URL 非法明确报错，不绕过错误选择另一钱包。
-//
-// 外部后台走 WebSocket（/api/ws），内嵌后台走无端口进程内通信，
-// 共用同一分派器。握手返回产品、版本与实例标识；版本不兼容不回退。
+// Package session connects CLI commands to a running km daemon over WebSocket.
 package session
 
 import (
@@ -22,36 +13,21 @@ import (
 
 	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/keymaster.cc-cli/internal/appconfig"
-	"github.com/bsv8/keymaster.cc-cli/internal/daemon"
 	"github.com/bsv8/keymaster.cc-cli/internal/datadir"
-	"github.com/bsv8/keymaster.cc-cli/internal/dlock"
 )
 
-// PasswordReader 按提示读取密码。CLI 用终端隐藏输入，GUI 用原生密码界面。
-type PasswordReader func(ctx context.Context, prompt string) (string, error)
-
-// Session 统一外部与内嵌后台访问。命令只使用 Session.Client；Session 负责清理。
 type Session struct {
 	Client  *kmapi.UnifiedClient
-	Mode    string // "external" or "embedded"
 	DataDir string
 	APIURL  string
-	Daemon  *daemon.Daemon
 }
 
-// Close 释放会话资源。内嵌模式停止自持后台（有界收尾、清密钥、释放锁）；
-// 外部模式只关闭连接，不关闭共享后台。
+// Close 只关闭客户端连接，后台和已提交的任务继续运行。
 func (s *Session) Close() error {
-	if s == nil {
+	if s == nil || s.Client == nil {
 		return nil
 	}
-	if s.Client != nil {
-		_ = s.Client.Close()
-	}
-	if s.Mode == "embedded" && s.Daemon != nil {
-		return s.Daemon.Close()
-	}
-	return nil
+	return s.Client.Close()
 }
 
 // Candidate 是一级回退候选。
@@ -64,16 +40,6 @@ type Candidate struct {
 // ResolveLayout 解析数据目录布局。
 func ResolveLayout(dataDir string) (datadir.Layout, error) {
 	return datadir.Resolve(dataDir)
-}
-
-// TryLockHeld 报告是否有其他进程持有数据目录锁（探测后立即释放，不抢占）。
-func TryLockHeld(dir string) bool {
-	guard, err := dlock.Acquire(dir)
-	if err != nil {
-		return errors.Is(err, dlock.ErrActive)
-	}
-	_ = guard.Release()
-	return false
 }
 
 // ValidateAPIURL 在探测前拒绝不支持的协议与畸形地址，使其明确报错而不
@@ -116,9 +82,7 @@ func IsConnectionFailure(err error) bool {
 	return false
 }
 
-// ResolveBaseURL 保持单地址解析（显式优先，否则本机配置），供 unlock、
-// cancel、service status 等“只连外部、不回退内嵌”的命令使用。
-// 需要完整三级回退的命令请用 OpenSession。
+// ResolveBaseURL 为只操作指定后台的命令解析单个地址。
 func ResolveBaseURL(explicitAPI, dataDir string) (string, error) {
 	cands, err := candidates(explicitAPI, dataDir)
 	if err != nil {
@@ -215,16 +179,8 @@ func DialExternal(ctx context.Context, rawURL string) (*kmapi.UnifiedClient, err
 	return u, nil
 }
 
-// OpenSession 按三级回退建立会话：显式 --api → 本机配置地址 → 内嵌后台。
-//
-//   - 候选按需读取；远程已连接时不要求本地钱包存在。
-//   - 仅连接失败尝试下一级，并记录每一级失败原因；业务错误、锁定、
-//     非法地址、协议不兼容、调用者取消直接返回。
-//   - 前两级均不可连时，先持独占锁打开后台，再检查钱包状态；
-//     空目录引导 Web 初始化，不自动建钱包；锁被占用不抢锁、不起第二实例。
-//   - 返回的 warning 说明回退过程与最终选择；显式远端不可达后落到本地
-//     时必须讲清“当前操作的是本地钱包，非远程”。
-func OpenSession(ctx context.Context, explicitAPI, dataDir string, readPassword PasswordReader) (*Session, string, error) {
+// OpenSession 仅在连接失败时从显式地址回退到本机已运行的后台。
+func OpenSession(ctx context.Context, explicitAPI, dataDir string) (*Session, string, error) {
 	layout, err := ResolveLayout(dataDir)
 	if err != nil {
 		return nil, "", err
@@ -243,7 +199,6 @@ func OpenSession(ctx context.Context, explicitAPI, dataDir string, readPassword 
 		if perr == nil {
 			return &Session{
 				Client:  client,
-				Mode:    "external",
 				DataDir: layout.Dir,
 				APIURL:  c.URL,
 			}, fallbackWarning(explicitAPI, c, failures), nil
@@ -257,24 +212,8 @@ func OpenSession(ctx context.Context, explicitAPI, dataDir string, readPassword 
 		failures = append(failures, fmt.Sprintf("%s %s 连接失败（%v）", c.Source, c.URL, perr))
 	}
 
-	sess, err := openEmbedded(ctx, layout.Dir, readPassword)
-	if err != nil {
-		if len(failures) > 0 {
-			return nil, "", fmt.Errorf("%s；%w", strings.Join(failures, "；"), err)
-		}
-		return nil, "", err
-	}
-	warning := ""
-	if len(failures) > 0 {
-		warning = strings.Join(failures, "；") + "，改用本地内嵌后台"
-		if extra := describeLocal(sess); extra != "" {
-			warning += "；" + extra
-		}
-		if strings.TrimSpace(explicitAPI) != "" {
-			warning += "（显式 --api 未连接，当前操作的是本地钱包，非远程）"
-		}
-	}
-	return sess, warning, nil
+	failures = append(failures, "没有可连接的后台，请先启动 km daemon 或检查 --api 地址")
+	return nil, "", errors.New(strings.Join(failures, "；"))
 }
 
 // fallbackWarning 描述回退结果：直连首选候选成功时返回 ""；显式地址
@@ -288,98 +227,4 @@ func fallbackWarning(explicitAPI string, used Candidate, failures []string) stri
 		warning += "（显式 --api 未连接，当前操作的是本地钱包，非远程）"
 	}
 	return warning
-}
-
-func openEmbeddedOrInitHint(ctx context.Context, dir string, readPassword PasswordReader) (*Session, string, error) {
-	return openEmbeddedWithWarning(ctx, dir, readPassword)
-}
-
-func openEmbedded(ctx context.Context, dir string, readPassword PasswordReader) (*Session, error) {
-	sess, _, err := openEmbeddedWithWarning(ctx, dir, readPassword)
-	return sess, err
-}
-
-func openEmbeddedWithWarning(ctx context.Context, dir string, readPassword PasswordReader) (*Session, string, error) {
-	layout, err := ResolveLayout(dir)
-	if err != nil {
-		return nil, "", err
-	}
-	d, err := daemon.Open(daemon.Options{DataDir: layout.Dir})
-	if err != nil {
-		if errors.Is(err, dlock.ErrActive) {
-			return nil, "", fmt.Errorf("数据目录已有后台在运行，不启动第二个钱包实例")
-		}
-		return nil, "", err
-	}
-	success := false
-	defer func() {
-		if !success {
-			_ = d.Close()
-		}
-	}()
-	// Open owns the lock and loads the wallet before this decision. A genuinely
-	// empty wallet still needs Web initialization; incomplete data is rejected.
-	if d.State() == daemon.StateUninitialized {
-		return nil, "", fmt.Errorf("尚未初始化，请先启动 km daemon 并用浏览器完成初始化")
-	}
-	if err := d.Start(ctx); err != nil {
-		return nil, "", err
-	}
-	if readPassword == nil {
-		return nil, "", fmt.Errorf("内嵌后台需要密码，但未提供密码输入")
-	}
-	password, err := readPassword(ctx, "钱包密码: ")
-	if err != nil {
-		return nil, "", err
-	}
-	if password == "" {
-		return nil, "", fmt.Errorf("密码不能为空")
-	}
-	if err := d.Unlock(password); err != nil {
-		return nil, "", err
-	}
-	// 进程内调用同一分派器，不经过网络。
-	inproc := kmapi.NewInprocWithEvents(d, d, d.InstanceID())
-	client := kmapi.NewUnifiedInproc(inproc)
-	if st, err := client.Status(ctx); err != nil {
-		return nil, "", fmt.Errorf("内嵌后台自检失败: %w", err)
-	} else if err := kmapi.CheckIdentity(st); err != nil {
-		return nil, "", err
-	}
-	success = true
-	return &Session{
-		Client:  client,
-		Mode:    "embedded",
-		DataDir: layout.Dir,
-		APIURL:  "inproc（内嵌后台）",
-		Daemon:  d,
-	}, "", nil
-}
-
-func describeLocal(s *Session) string {
-	if s == nil {
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	st, err := s.Client.Status(ctx)
-	if err != nil {
-		return "本地数据目录: " + s.DataDir
-	}
-	network := ""
-	if st.Network != nil {
-		network = *st.Network
-	}
-	address := ""
-	if st.Address != nil {
-		address = *st.Address
-	}
-	parts := []string{"本地数据目录: " + s.DataDir}
-	if network != "" {
-		parts = append(parts, "网络: "+network)
-	}
-	if address != "" {
-		parts = append(parts, "地址: "+address)
-	}
-	return strings.Join(parts, "，")
 }

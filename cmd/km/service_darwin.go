@@ -228,7 +228,7 @@ func serviceInstall(globalDataDir string, args []string) int {
 			restoreLaunchdAfterFailure(target, backup, out, plistBackup)
 			return exitError
 		}
-		fmt.Println("已启动后台（仅启动 km daemon，锁定状态，需 km unlock）")
+		fmt.Println("已启动后台（请在浏览器解锁）")
 		return exitOK
 	}
 	if layout.HasAnyWallet() {
@@ -340,7 +340,7 @@ func serviceStart(_ string, _ []string) int {
 		fmt.Fprintf(os.Stderr, "km: 启动服务失败: %v: %s\n", err, msg)
 		return exitError
 	}
-	fmt.Println("已启动服务（仅启动 km daemon，锁定状态，需 km unlock）")
+	fmt.Println("已启动服务（请在浏览器解锁）")
 	return exitOK
 }
 
@@ -408,7 +408,7 @@ func privilegedInstallOrUpgrade(layout datadir.Layout, exe, target, _ string) in
 			restoreLaunchdAfterFailure(target, backup, out, plistBackup)
 			return exitError
 		}
-		fmt.Println("已启动后台（仅启动 km daemon，锁定状态，需 km unlock）")
+		fmt.Println("已启动后台（请在浏览器解锁）")
 		return exitOK
 	}
 	if layout.HasAnyWallet() {

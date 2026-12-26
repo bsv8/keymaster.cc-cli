@@ -1,5 +1,5 @@
 [Unit]
-Description=Keymaster CLI daemon (km daemon, locked start)
+Description=Keymaster CLI daemon (Keyora + KeyHold)
 After=network-online.target
 Wants=network-online.target
 
@@ -7,9 +7,13 @@ Wants=network-online.target
 Type=simple
 User=km
 Group=km
-ExecStart=@KM_BIN@ daemon --data-dir @DATA_DIR@ --no-tray@EXTRA_ARGS@
+Environment=KM_KEYORA_SOCKET=/run/keyora/agent.sock
+Environment=KM_KEYORA_TOKEN_FILE=/etc/km/keyora-token
+ExecStart=@KM_BIN@ daemon --data-dir @DATA_DIR@ --no-tray --keyora-socket ${KM_KEYORA_SOCKET} --keyora-token-file ${KM_KEYORA_TOKEN_FILE}@EXTRA_ARGS@
 Restart=on-failure
 RestartSec=5s
+RestartPreventExitStatus=2
+SuccessExitStatus=4
 KillSignal=SIGTERM
 TimeoutStopSec=30s
 # ProtectSystem=full (not strict): sale and download roots are user-configured

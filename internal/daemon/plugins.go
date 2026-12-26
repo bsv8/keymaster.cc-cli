@@ -76,7 +76,7 @@ func apiPlugin(id string, methods map[string]apiHandler) webloom.Plugin {
 	}
 }
 
-// finishOpen 在公开 Daemon 前完成插件装配；独立后台和内嵌后台使用同一实例。
+// finishOpen 在公开 Daemon 前完成插件装配，供 Web 和 CLI 共享。
 // 先做整体目录校验：插件身份、单元身份、方法归属不得重复，说明引用不得缺失；
 // 再做逐插件方法集合核对；任一失败都不返回半就绪 Runtime。
 func (d *Daemon) finishOpen() (*Daemon, error) {

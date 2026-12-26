@@ -88,7 +88,7 @@ func (d *Daemon) needRunning() *kmapi.ErrorDetail {
 	return nil
 }
 
-// Dispatch 为统一后台分派器：WS 与进程内调用同一入口、同一校验、同一业务实现。
+// Dispatch 统一校验和执行 Web 与 CLI 的请求。
 func (d *Daemon) Dispatch(ctx context.Context, method string, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -115,8 +115,7 @@ func (d *Daemon) Dispatch(ctx context.Context, method string, params json.RawMes
 	}
 
 	// Before initialization only bootstrap commands and state observation are
-	// allowed. Keep this gate shared by WS and in-process calls, rather than
-	// relying on every business handler to remember a nil-store check.
+	// allowed. Enforce the gate here before calling any business handler.
 	// plugins.inspect 为只读诊断，初始化前、锁定可读；停止期间仍走顶部 stopping 门禁。
 	if method != kmapi.MethodStatusGet && method != kmapi.MethodWalletCreate &&
 		method != kmapi.MethodWalletImport && method != kmapi.MethodEventsSubscribe &&
@@ -138,6 +137,11 @@ func (d *Daemon) Dispatch(ctx context.Context, method string, params json.RawMes
 }
 
 func (d *Daemon) opStatus(ctx context.Context) (any, *kmapi.ErrorDetail) {
+	return d.StatusSnapshot()
+}
+
+// StatusSnapshot also supplies the tray without an HTTP round trip.
+func (d *Daemon) StatusSnapshot() (kmapi.Status, *kmapi.ErrorDetail) {
 	d.mu.Lock()
 	state := d.state
 	hasStore := d.store != nil
@@ -152,7 +156,7 @@ func (d *Daemon) opStatus(ctx context.Context) (any, *kmapi.ErrorDetail) {
 	}
 	info, _, err := d.store.Snapshot()
 	if err != nil {
-		return nil, errDetail(kmapi.ErrInternal, err.Error())
+		return kmapi.Status{}, errDetail(kmapi.ErrInternal, err.Error())
 	}
 	return kmapi.Status{
 		Initialized: true,

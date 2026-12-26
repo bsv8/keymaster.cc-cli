@@ -26,7 +26,7 @@ Web 使用 `webloom-framework@0.6.2` 和 `keymaster-api-protocol@0.1.5` 的精�
 ```sh
 go build -o km ./cmd/km
 
-# 单文件部署（静态链接，不依赖 libc）：
+# Linux 和 Windows 可以禁用 CGO。macOS 在配有 Xcode 命令行工具的 Mac 上启用 CGO 构建。
 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o km ./cmd/km
 ```
 
@@ -41,12 +41,12 @@ SSP V1 免费报文仍使用 `/ssp/1.0.0`，使用正式 `github.com/bsv8/SatSub
 ```sh
 km install [--data-dir DIR]   # 安装程序、检查初始化状态、生成 systemd 服务（可重复，保留钱包与业务数据）
 km daemon [--data-dir DIR]    # 运行后台；未初始化时 serve Web 供浏览器初始化，已有钱包时以锁定状态启动，仅监听 127.0.0.1
-km unlock [--api URL]          # 隐藏输入密码，提交给后台解锁（与 Web 共用流程）
+km                           # 桌面模式，通过托盘打开控制面板
 km info [--api URL]            # 网络、锁定、地址/二维码、余额（可用/占用口径、时间/缓存/错误）
 km get <seedhashhex> [--api URL]  # 提交任务并显示进度；断开只停显示，后台继续；取消用 km get --cancel <seed>
 ```
 
-旧入口（`km <seed>`、`-server`、`-out`、`-admin`、`-config` 等）已退役，统一走后台 HTTP API（`--api`，默认读本机 `settings/overrides.json` 端口连 `127.0.0.1`）。后台不可连接时明确退出，不隐启第二个后台。远程访问由用户反向代理与认证负责，远程解锁请用 HTTPS。本轮不内置额外远程认证协议。
+旧入口（`km <seed>`、`-server`、`-out`、`-admin`、`-config` 等）已退役，统一走后台 WebSocket API（`--api`，默认读本机 `settings/overrides.json` 端口连 `127.0.0.1`）。后台不可连接时明确退出，不隐启第二个后台。远程访问由用户反向代理与认证负责，远程解锁请用 HTTPS。本轮不内置额外远程认证协议。
 
 ## 下载执行与重新下载
 
@@ -86,7 +86,9 @@ manager 无持久化、恢复、交易审批或冲突取证。实例销毁丢弃
 systemd 部署模板与凭据流程见 `deploy/README.md`；运维注意事项见
 `BSV8_Engineering/docs/keymaster.cc-cli/运维与部署.md`。
 
-首次运行（数据目录无 `vault/key.json`、`vault/info.json`）先启动 `km daemon`，再用浏览器打开其输出地址完成初始化：新建 key 或导入纯 KeyHold → 设置密码 → 最后选择网络（`test`/`main`）→ 完整校验后持久化（`key.json` 只存纯 KeyHold）；终端 `km init` 已退役。systemd 只启动 `km daemon`，密码只经 `km unlock`（终端隐藏输入）或 Web 页面提交，不存参数/环境/配置/systemd 凭据。
+在 Windows、macOS 或 Linux 上分发对应平台的单个可执行文件。直接运行后从托盘打开管理页面。首次新建或导入钱包后自动解锁。以后每次后台启动时，在浏览器输入一次 Key 密码，由后台解密本机 KeyHold。关闭浏览器不会停止服务。Linux 需要支持 StatusNotifier 的桌面环境。
+
+Linux systemd 服务使用独立的已初始化目录。Keyora 中为 km 应用保存 `WALLET_PASSWORD`，本机 Agent Socket 默认使用 `/run/keyora/agent.sock`，应用令牌文件为 `/etc/km/keyora-token`（km 用户可读，0600）。可在 unit 中覆盖 `KM_KEYORA_SOCKET` 和 `KM_KEYORA_TOKEN_FILE` 两项路径。服务每次启动申请密码并在本机解密 KeyHold，成功后提供 Web。
 
 ## 配置（新布局）
 

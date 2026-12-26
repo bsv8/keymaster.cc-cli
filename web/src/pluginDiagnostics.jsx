@@ -125,11 +125,6 @@ export function PluginDiagnosticsPage({ standalone = false }) {
       setSnapshot(diagnosticsSnapshot());
     }
   }), []);
-  useEffect(() => {
-    void refreshBackendInspect().catch(() => {}).finally(() => setSnapshot(diagnosticsSnapshot()));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const backend = snapshot.backend || { status: 'unread', stale: true };
   const frontendPlugins = snapshot.plugins || [];
 

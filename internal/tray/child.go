@@ -3,6 +3,7 @@ package tray
 import (
 	"bufio"
 	_ "embed"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"net/url"
@@ -53,9 +54,10 @@ func RunChild(stdin io.Reader, stdout io.Writer, logf func(string, ...any)) int 
 		if st.Network != "" {
 			title += "（" + st.Network + "）"
 		}
+		systray.SetTooltip("Keymaster · " + title)
 		si.SetTitle(title)
 		si.SetTooltip(title)
-		if isLoopbackHTTP(st.APIAddr) {
+		if st.State != "stopping" && st.State != "restarting" && isLoopbackHTTP(st.APIAddr) {
 			oi.Enable()
 		} else {
 			oi.Disable()
@@ -86,10 +88,10 @@ func RunChild(stdin io.Reader, stdout io.Writer, logf func(string, ...any)) int 
 			switch m.Type {
 			case MsgStatus:
 				setStatus(Status{
-					State:    m.State,
-					Locked:   m.Locked,
-					Network:  m.Network,
-					APIAddr:  m.APIAddr,
+					State:   m.State,
+					Locked:  m.Locked,
+					Network: m.Network,
+					APIAddr: m.APIAddr,
 				})
 			case MsgShutdown:
 				quit()
@@ -100,6 +102,8 @@ func RunChild(stdin io.Reader, stdout io.Writer, logf func(string, ...any)) int 
 		}
 	}()
 	systray.Run(func() {
+		systray.SetIcon(platformIcon())
+		systray.SetTooltip("Keymaster")
 		mu.Lock()
 		statusItem = systray.AddMenuItem("状态：启动中", "后台状态")
 		statusItem.Disable()
@@ -147,6 +151,8 @@ func RunChild(stdin io.Reader, stdout io.Writer, logf func(string, ...any)) int 
 
 func stateText(s Status) string {
 	switch s.State {
+	case "uninitialized":
+		return "未初始化"
 	case "unlocked":
 		return "已解锁"
 	case "restarting":
@@ -186,7 +192,12 @@ func openWeb(rawURL string) bool {
 	if err := cmd.Start(); err != nil {
 		return false
 	}
-	return cmd.Process.Release() == nil
+	go func() {
+		if err := cmd.Wait(); err != nil {
+			fmt.Fprintln(os.Stderr, "km: 打开浏览器失败:", err)
+		}
+	}()
+	return true
 }
 
 // lockedWriter serializes concurrent frame writes.
@@ -199,4 +210,14 @@ func (l *lockedWriter) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.w.Write(p)
+}
+
+// Windows accepts a PNG-backed ICO entry. Keep the single embedded 64px asset.
+func platformIcon() []byte {
+	if runtime.GOOS != "windows" {
+		return trayIcon
+	}
+	header := []byte{0, 0, 1, 0, 1, 0, 64, 64, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0}
+	binary.LittleEndian.PutUint32(header[14:18], uint32(len(trayIcon)))
+	return append(header, trayIcon...)
 }

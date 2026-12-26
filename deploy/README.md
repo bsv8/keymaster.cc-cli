@@ -1,20 +1,19 @@
-# 部署说明（新模型，已迁移）
+# Linux systemd 部署
 
-单二进制构建：
-
-```sh
-CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o km ./cmd/km
-```
-
-systemd 安装与 unit 模板已内嵌为 `km install`（模板源 `cmd/km/km.service.tmpl`，部署源按约定归 `BSV8_Engineering/ops/km/`）。旧 `deploy/km.service` 重复模板已删除，不再维护：
+按照[构建说明](../README.md#构建)将 Web 和托盘嵌入同一个 km。安装程序使用内置的 [unit 模板](../cmd/km/km.service.tmpl)。
 
 ```sh
-sudo ./km install
 sudo ./km install --data-dir /var/lib/km
-systemctl daemon-reload
-systemctl enable --now km
 ```
 
-- 首次初始化用 `km init`（网络最后选择）；systemd 只起 `km daemon`（锁定启动）。
-- 不再使用 `LoadCredentialEncrypted wallet-password`；密码仅经 `km unlock`/Web 解锁，TTY 隐藏输入。
-- 旧 `-config/-server/-admin` 与 `config.json`/`admin.apiKey` 路径已退役，见 `README.md` 新布局。
+新目录先执行 `sudo -u km /usr/local/bin/km daemon --no-tray --data-dir /var/lib/km`，在浏览器新建或导入钱包后停止该进程。已有钱包可直接复用，安装前准备好 [Keyora 配置](../README.md#使用新模型)，安装器会尝试启动已有钱包的服务。
+
+在 Keyora 为 km 创建应用并授予本机 Agent 访问权限。应用中保存 `WALLET_PASSWORD`，内容为本机 KeyHold 的解密密码。令牌文件默认 `/etc/km/keyora-token`，属主 km、权限 0600。服务用户需要能访问 `/run/keyora/agent.sock`。如需调整，在 systemd 覆盖配置中设置 `KM_KEYORA_SOCKET` 和 `KM_KEYORA_TOKEN_FILE` 的绝对路径。
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now km
+journalctl -u km
+```
+
+等待 Keyora 审批后，km 领取密码并在本机解密。若领取或解密失败，修正配置后执行 `sudo systemctl restart km`。

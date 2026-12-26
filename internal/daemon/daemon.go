@@ -6,7 +6,7 @@
 // reports uninitialized and never waits for input. The process holds the
 // data directory file lock; a second daemon exits with dlock.ErrActive.
 //
-// Unlock (CLI or Web) shares one flow: the password decrypts the pure KeyHold
+// Unlock (Keyora or Web) shares one flow: the password decrypts the pure KeyHold
 // in memory only, never persisted, logged or stored in the browser. Unlocks
 // are serialized to avoid concurrent expensive KDF work. Restart relocks.
 package daemon
@@ -55,7 +55,7 @@ type Options struct {
 	DataDir string
 	// PortOverride forces the listen port (0 = from settings).
 	PortOverride int
-	// 独立后台统一提供完整 Web；CLI 内嵌后台不监听端口。
+	// 后台统一提供完整 Web。
 }
 
 // Daemon is the background owner.
@@ -125,7 +125,7 @@ type Daemon struct {
 	paymentsMu  sync.Mutex
 	paymentHeld map[string]*heldPayment
 
-	// dispatchMu/dispatchStopping/dispatchWg 统计 WS 与进程内共用的分派器在途请求。
+	// dispatchMu/dispatchStopping/dispatchWg 统计 分派器在途请求。
 	// 关闭时先停止接收（新请求直接拒绝并取消在途上下文），再等待在途付款执行退出，
 	// 之后才释放钱包目录锁；排空失败保留锁并报告关闭失败。
 	// 与 state=Stopping 不同：该标记专用于 Add/Wait 配对的原子性，避免新请求
@@ -295,7 +295,7 @@ func (d *Daemon) isStopping() bool {
 	return d.state == StateStopping
 }
 
-// stopDispatchAccepting 停止接收新的分派请求（WS 与进程内共用入口）。
+// stopDispatchAccepting 停止接收新的分派请求。
 // 与 WaitGroup.Add 在同一把锁下配对，保证排空等待开始后不会再有新请求溜入。
 // 在关闭流程最靠前调用（与 state=Stopping 同一步），之后再取消在途上下文。
 func (d *Daemon) stopDispatchAccepting() {
@@ -339,8 +339,7 @@ func (d *Daemon) waitSeller(timeout time.Duration) {
 // cancel tasks and wait for their persist-and-cleanup path, then wait for
 // the seller loop, collectors and locks in order. Evidence stays on disk,
 // so a timeout truncates waiting, never business responsibility.
-// It applies to both external (HTTP) and embedded (in-process) modes and
-// does not require an HTTP server to exist.
+// Close also handles shutdown before the HTTP server starts.
 //
 // Close is idempotent: the first call runs the cleanup, concurrent or
 // repeated callers wait for the same completed cleanup and observe its
@@ -364,7 +363,7 @@ func (d *Daemon) close() error {
 	sellerCancel := d.sellerCancel
 	server := d.httpServer
 	d.mu.Unlock()
-	// 停止接收新的分派请求（WS 与进程内共用 Dispatch 入口）；
+	// 停止接收新的分派请求；
 	// 与在途统计 Add 在同一把锁下配对，保证排空等待开始后不会再有新请求溜入。
 	d.stopDispatchAccepting()
 	// Stop the transport-independent lifecycle (periodic refresh) first so
@@ -402,7 +401,7 @@ func (d *Daemon) close() error {
 	}
 	d.wsConns = map[*wsConn]struct{}{}
 	d.wsMu.Unlock()
-	// 在途分派请求排空（WS 与进程内共用 Dispatch 入口，含在途付款执行）：
+	// 在途分派请求排空（含在途付款执行）：
 	// 上一步关闭连接已取消在途上下文，这里等待执行退出（广播取消按 unknown
 	// 完成责任记录，见执行路径），之后才释放钱包目录锁。
 	// 排空失败保留文件锁并报告关闭失败；预算覆盖单次付款执行的最坏网络等待。
@@ -616,8 +615,7 @@ func (d *Daemon) APIHandler() http.Handler {
 	return d.recoverPanic(d.guard(mux))
 }
 
-// httpHandler composes the standalone entry: always the API plus the full
-// Web. CLI embedded entries use the API-only handler via APIHandler.
+// httpHandler serves the API and the full Web UI on the same port.
 func (d *Daemon) httpHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", d.APIHandler())
@@ -625,8 +623,7 @@ func (d *Daemon) httpHandler() http.Handler {
 	return d.recoverPanic(d.guard(mux))
 }
 
-// recoverPanic converts handler panics into explicit 500s so the HTTP and
-// in-process transports return the same error instead of EOF vs JSON.
+// recoverPanic converts handler panics into explicit HTTP 500 responses.
 func (d *Daemon) recoverPanic(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {

@@ -7,11 +7,11 @@ type Message struct {
 	Type string `json:"type"`
 
 	// status (parent -> child)
-	State    string `json:"state,omitempty"`
-	Locked   bool   `json:"locked,omitempty"`
-	Network  string `json:"network,omitempty"`
-	APIAddr  string `json:"apiAddr,omitempty"`
-	Detail   string `json:"detail,omitempty"`
+	State   string `json:"state,omitempty"`
+	Locked  bool   `json:"locked,omitempty"`
+	Network string `json:"network,omitempty"`
+	APIAddr string `json:"apiAddr,omitempty"`
+	Detail  string `json:"detail,omitempty"`
 
 	// action (child -> parent)
 	Action string `json:"action,omitempty"`
@@ -27,7 +27,6 @@ const (
 	MsgAction   = "action"
 	MsgShutdown = "shutdown"
 	MsgReady    = "ready"
-	MsgPassword = "password"
 	MsgError    = "error"
 )
 

@@ -20,19 +20,17 @@ package daemonrun
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"sync"
 	"time"
 
-	"github.com/bsv8/KeymasterAPIProtocol/kmapi"
 	"github.com/bsv8/keymaster.cc-cli/internal/daemon"
 	"github.com/bsv8/keymaster.cc-cli/internal/datadir"
 	"github.com/bsv8/keymaster.cc-cli/internal/dlock"
+	"github.com/bsv8/keymaster.cc-cli/internal/keyora"
 	"github.com/bsv8/keymaster.cc-cli/internal/tray"
 )
 
@@ -58,6 +56,7 @@ const (
 // Options configures one daemonrun execution.
 type Options struct {
 	DataDir string
+	Keyora  *keyora.Source
 	// Port overrides the listen port for this run only (0 = settings/default).
 	// The file value stays authoritative; the override is never persisted.
 	Port int
@@ -65,7 +64,7 @@ type Options struct {
 	// Logf receives lifecycle diagnostics (stderr in practice).
 	Logf func(format string, args ...any)
 	// ExitCodeOnSignal is returned after an orderly shutdown triggered by
-	// context cancellation or the tray quit action. The foreground CLI
+	// context cancellation. The foreground CLI
 	// passes exitCancelled to keep its historic Ctrl-C code; services
 	// leave the zero value (exitOK) so a requested stop reads as success.
 	ExitCodeOnSignal int
@@ -122,6 +121,7 @@ func (c *Controller) run(ctx context.Context) int {
 	for {
 		code, restart := c.runOne(ctx, sighup)
 		if !restart {
+			c.closeTray()
 			return code
 		}
 		c.mu.Lock()
@@ -133,6 +133,8 @@ func (c *Controller) run(ctx context.Context) int {
 // runOne starts one backend instance, supervises it, and shuts it down.
 // It reports whether the caller should start a fresh instance afterwards.
 func (c *Controller) runOne(ctx context.Context, sighup <-chan os.Signal) (int, bool) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	layout, err := datadir.Resolve(c.opts.DataDir)
 	if err != nil {
 		c.opts.Logf("km: %v", err)
@@ -155,6 +157,22 @@ func (c *Controller) runOne(ctx context.Context, sighup <-chan os.Signal) (int, 
 		_ = d.Close()
 		return exitError, false
 	}
+	if source := c.opts.Keyora; source != nil {
+		if d.State() != daemon.StateLocked {
+			c.opts.Logf("km: Keyora 服务需要已初始化的 KeyHold 钱包，请先通过桌面模式初始化")
+			_ = d.Close()
+			return exitUsage, false
+		}
+		c.opts.Logf("km: 正在向 Keyora 申请 WALLET_PASSWORD，等待审批")
+		if err := source.Unlock(ctx, d.Unlock); err != nil {
+			_ = d.Close()
+			if ctx.Err() != nil {
+				return exitOK, false
+			}
+			c.opts.Logf("km: Keyora 解锁失败: %v", err)
+			return exitUsage, false
+		}
+	}
 	addr, err := d.ServeHTTP(ctx)
 	if err != nil {
 		c.opts.Logf("km: %v", err)
@@ -164,13 +182,13 @@ func (c *Controller) runOne(ctx context.Context, sighup <-chan os.Signal) (int, 
 	c.opts.Logf("km 后台已启动（Web Admin: %s）: http://%s/ 数据目录: %s", "开", addr, layout.Dir)
 	if d.State() == daemon.StateUninitialized {
 		c.opts.Logf("km: 尚未初始化，请用浏览器打开上面地址完成初始化（新建/导入钱包）")
-	} else {
+	} else if d.State() == daemon.StateLocked {
 		c.opts.Logf("km: 已锁定，解锁后可用（锁定状态启动）")
 	}
 
 	c.maybeStartTray()
 	watcher := c.startStatusWatcher(d, addr)
-	c.pushTrayStatus(d, "locked", addr)
+	c.pushTrayStatus(d, "", addr)
 
 	code, restart := c.supervise(ctx, d, sighup, addr)
 	if restart {
@@ -189,7 +207,6 @@ func (c *Controller) runOne(ctx context.Context, sighup <-chan os.Signal) (int, 
 			code = exitError
 		}
 	}
-	c.closeTray()
 	return code, restart
 }
 
@@ -207,7 +224,7 @@ func (c *Controller) supervise(ctx context.Context, d *daemon.Daemon, sighup <-c
 			switch action {
 			case string(tray.ActionQuit):
 				c.opts.Logf("退出中/收尾中…")
-				return c.opts.ExitCodeOnSignal, false
+				return exitOK, false
 			case string(tray.ActionRestart):
 				c.requestRestart("托盘")
 			case string(tray.ActionOpenAdmin):
@@ -331,27 +348,17 @@ func (c *Controller) pushTrayStatus(d *daemon.Daemon, state, addr string) {
 	if child == nil {
 		return
 	}
-	st := tray.Status{}
-	switch state {
-	case "unlocked":
-		st.State, st.Locked = "unlocked", false
-	case "restarting":
-		st.State, st.Locked = "restarting", true
-	case "stopping":
-		st.State, st.Locked = "stopping", true
-	default:
-		st.State, st.Locked = "locked", true
+	status, problem := d.StatusSnapshot()
+	if problem != nil {
+		c.opts.Logf("km: 托盘状态读取失败: %s", problem.Message)
+		return
 	}
-	if s := queryInprocStatus(d); s != nil {
-		if s.Network != nil {
-			st.Network = *s.Network
-		}
-		if s.Locked != nil {
-			st.Locked = *s.Locked
-			if state == "locked" && !*s.Locked {
-				st.State = "unlocked"
-			}
-		}
+	if state == "" {
+		state = status.State
+	}
+	st := tray.Status{State: state, Locked: state != "unlocked"}
+	if status.Network != nil {
+		st.Network = *status.Network
 	}
 	if addr != "" {
 		st.APIAddr = "http://" + addr
@@ -361,24 +368,6 @@ func (c *Controller) pushTrayStatus(d *daemon.Daemon, state, addr string) {
 	}
 }
 
-// queryInprocStatus reads /api/status through the daemon's own handler
-// without sockets. A nil return only means "network unknown to the tray".
-func queryInprocStatus(d *daemon.Daemon) *kmapi.Status {
-	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/status", nil)
-	rec := httptest.NewRecorder()
-	d.APIHandler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		return nil
-	}
-	var s kmapi.Status
-	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
-		return nil
-	}
-	return &s
-}
-
-// statusWatcher polls the in-proc status and pushes changes to the tray.
-// The tray keeps no diff state; every push is a full snapshot.
 type statusWatcher struct {
 	done chan struct{}
 	wg   sync.WaitGroup
@@ -386,6 +375,9 @@ type statusWatcher struct {
 
 func (c *Controller) startStatusWatcher(d *daemon.Daemon, addr string) *statusWatcher {
 	w := &statusWatcher{done: make(chan struct{})}
+	if c.liveTray() == nil {
+		return w
+	}
 	w.wg.Add(1)
 	go func() {
 		defer w.wg.Done()
@@ -398,23 +390,10 @@ func (c *Controller) startStatusWatcher(d *daemon.Daemon, addr string) *statusWa
 				return
 			case <-ticker.C:
 			}
-			s := queryInprocStatus(d)
-			key := "unknown"
-			if s != nil {
-				locked := s.Locked != nil && *s.Locked
-				net := ""
-				if s.Network != nil {
-					net = *s.Network
-				}
-				key = s.State + "|" + net + "|" + map[bool]string{true: "l", false: "u"}[locked]
-			}
-			if key != last {
-				last = key
-				state := "locked"
-				if s != nil && (s.Locked == nil || !*s.Locked) && s.State == string(daemon.StateUnlocked) {
-					state = "unlocked"
-				}
-				c.pushTrayStatus(d, state, addr)
+			state := string(d.State())
+			if state != last {
+				last = state
+				c.pushTrayStatus(d, "", addr)
 			}
 			// Reap a mid-run tray crash promptly instead of waiting for
 			// the next push: logged once, backend unaffected.
