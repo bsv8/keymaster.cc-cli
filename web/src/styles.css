@@ -90,10 +90,7 @@ dialog::backdrop { background:rgb(0 0 0 / .45); overflow:hidden; overscroll-beha
   white-space: nowrap;
 }
 .topbar button.ghost { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; line-height: 1; }
-.badge.ok::before,.badge.warn::before,.badge.bad::before,.badge[data-testid="connection-state"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
-.badge.ok { color: var(--ok); border-color: currentColor; background: var(--ok-soft); }
-.badge.warn { color: var(--warn); border-color: currentColor; background: var(--warn-soft); }
-.badge.bad { color: var(--danger); border-color: currentColor; background: var(--danger-soft); }
+.badge[data-testid="connection-state"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .card {
   background: var(--card); border: 1px solid var(--border);

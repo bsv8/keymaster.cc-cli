@@ -31,13 +31,6 @@ async function client() {
   return getClient();
 }
 
-function StateBadge({ state, locked }) {
-  if (state === 'uninitialized') return <span className="badge bad">{t('未初始化')}</span>;
-  if (locked) return <span className="badge warn">{t('已锁定')}</span>;
-  if (state === 'unlocked') return <span className="badge ok">{t('已解锁')}</span>;
-  return <span className="badge">{state || '—'}</span>;
-}
-
 function DirPicker({ initial, onPick, onConfirm, onClose }) {
   const dialog = useRef(null);
   const titleId = useId();
@@ -143,6 +136,100 @@ function FileDetailDialog({ file, rootPathLabel, onCopy, onClose }) {
       </div>
     </dialog>
   );
+}
+
+const sellSessionStateLabel = (state) => state === 'closed' ? t('已关池') : state === 'expired' ? t('已过期') : t('进行中');
+const sellDeliveryKindLabel = (kind) => kind === 'free' ? t('免费') : t('付费');
+const sellDeliveryStateLabel = (state) => state === 'paid' ? t('已收款') : state === 'pending-payment' ? t('待付款') : t('已交付');
+const fmtSellTime = (ms) => ms ? new Date(ms).toLocaleString() : '—';
+
+/** 售卖会话详情弹窗：会话信息与报价金额在上，会话内交付历史在下；种子 hash 可复制。 */
+function SellSessionDialog({ session, rootPathLabel, onCopy, onClose }) {
+  const dialog = useRef(null);
+  const titleId = useId();
+  const pressedOutside = useRef(false);
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  const outside = event => {
+    const bounds = dialog.current.getBoundingClientRect();
+    return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
+  };
+  return (
+    <dialog ref={dialog} className="modal file-detail-dialog" aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onPointerDown={event => { pressedOutside.current = outside(event); }}
+      onPointerUp={event => { if (pressedOutside.current && outside(event)) onClose(); pressedOutside.current = false; }}
+      onPointerCancel={() => { pressedOutside.current = false; }}>
+      <h2 id={titleId}>{session.relativePath || session.sessionId}</h2>
+      <dl className="kv">
+        <dt>{t('会话')}</dt><dd className="mono" style={{ overflowWrap: 'anywhere' }}>{session.sessionId}</dd>
+        <dt>{t('根')}</dt><dd className="mono">{rootPathLabel}</dd>
+        <dt>{t('种子 hash')}</dt>
+        <dd><span className="addr"><span className="mono" style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{session.seedHash || '—'}</span>{session.seedHash && <button type="button" className="ghost" onClick={() => onCopy(session.seedHash)}>{t('复制')}</button>}</span></dd>
+        <dt>{t('创建时间')}</dt><dd>{fmtSellTime(session.createdAt)}</dd>
+        <dt>{t('过期时间')}</dt><dd>{fmtSellTime(session.expiresAt)}</dd>
+        <dt>{t('状态')}</dt><dd>{sellSessionStateLabel(session.state)}</dd>
+        <dt>{t('种子价')}</dt><dd>{session.seedPrice || '—'}</dd>
+        <dt>{t('块价')}</dt><dd>{session.blockPrice || '—'}</dd>
+        {session.tailPrice && <><dt>{t('末项价')}</dt><dd>{session.tailPrice}</dd></>}
+        {session.poolAmount && <><dt>{t('池金额')}</dt><dd>{session.poolAmount}</dd></>}
+        <dt>{t('每批最大块数')}</dt><dd>{session.maxBlocksPerBatch ?? '—'}</dd>
+      </dl>
+      <h3 style={{ margin: '18px 0 8px' }}>{t('交付历史')}{t('（{n}）', { n: session.deliveries?.length ?? 0 })}</h3>
+      <table>
+        <thead><tr><th>{t('时间')}</th><th>{t('类型')}</th><th>{t('状态')}</th><th>{t('内容')}</th><th>{t('编号')}</th></tr></thead>
+        <tbody>
+          {(session.deliveries || []).map((d) => (
+            <tr key={d.id}>
+              <td>{fmtSellTime(d.deliveredAt)}</td>
+              <td>{sellDeliveryKindLabel(d.kind)}</td>
+              <td>{sellDeliveryStateLabel(d.state)}</td>
+              <td>{d.contentBytes != null ? `${d.contentBytes} B` : '—'}</td>
+              <td className="mono" title={d.id}>{d.id.slice(0, 12)}…</td>
+            </tr>
+          ))}
+          {!(session.deliveries || []).length && <tr><td colSpan={5} className="hint">{t('还没有交付记录。')}</td></tr>}
+        </tbody>
+      </table>
+      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+        <button type="button" className="ghost" onClick={onClose}>{t('关闭')}</button>
+      </div>
+    </dialog>
+  );
+}
+
+/** 当前运行代际的有效授权一览（业务条目，不展示 authorizationId 原值）。 */
+function CurrentAuthorizations() {
+  const [items, setItems] = useState(null);
+  const load = useCallback(async () => {
+    try {
+      const r = await (await client()).call(undefined, 'connect.auth.list', {});
+      setItems(r?.authorizations || []);
+    } catch { setItems([]); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  return <section className="card" style={{ marginTop: 12 }}>
+    <div className="section-head"><h2>{t('当前授权')}{items && t('（{n}）', { n: items.length })}</h2><button type="button" className="ghost" onClick={() => void load()}>{t('刷新')}</button></div>
+    {items === null ? <p className="hint">{t('加载中…')}</p> : items.length === 0 ? <p className="hint">{t('还没有当前授权。')}</p> : (
+      <table>
+        <thead><tr><th>{t('创建时间')}</th><th>{t('应用')}</th><th>{t('来源')}</th><th>{t('网络')}</th></tr></thead>
+        <tbody>
+          {items.map((a) => (
+            <tr key={a.authorizationId}>
+              <td>{fmtSellTime(a.createdAt)}</td>
+              <td className="mono" title={a.applicationKey || ''}>{a.applicationKey ? `${a.applicationKey.slice(0, 16)}…` : '—'}</td>
+              <td className="mono">{a.origin || '—'}</td>
+              <td>{a.network || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+    <p className="hint">{t('仅显示当前运行代际的有效授权；断开连接与撤销在应用详情中操作。')}</p>
+  </section>;
 }
 
 function CollectorPage() {
@@ -483,6 +570,8 @@ function App() {
   const [files, setFiles] = useState(null);
   const [fileQuery, setFileQuery] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [sellSessions, setSellSessions] = useState([]);
+  const [selectedSellSession, setSelectedSellSession] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [error, setError] = useState('');
   const [seed, setSeed] = useState('');
@@ -541,7 +630,7 @@ function App() {
       if (!current(c)) return;
       setStatus(s);
       if (!s.initialized || s.locked || s.state !== 'unlocked') {
-        setInfo(null); setRoots(null); setFiles(null); setTasks([]); setError('');
+        setInfo(null); setRoots(null); setFiles(null); setSellSessions([]); setTasks([]); setError('');
         return;
       }
       const i = await c.info();
@@ -553,6 +642,9 @@ function App() {
       const f = await c.listFiles().catch(() => null);
       if (!current(c)) return;
       setFiles(f);
+      const sh = await c.call(undefined, 'sell.sessions.list', {}).catch(() => null);
+      if (!current(c)) return;
+      setSellSessions(sh?.sessions || []);
       const t = await c.listTasks().catch(() => ({ tasks: [] }));
       if (!current(c)) return;
       setTasks(t.tasks || []);
@@ -658,6 +750,7 @@ function App() {
     ? allFiles.filter((f) => [f.name, f.path, f.seedHash, rootPath(f.rootId)].some((v) => (v || '').toLocaleLowerCase().includes(fileQueryText)))
     : allFiles;
   const selectedFileData = selectedFile ? allFiles.find((f) => f.rootId === selectedFile.rootId && f.path === selectedFile.path) || null : null;
+  const selectedSellSessionData = selectedSellSession ? sellSessions.find((s) => s.sessionId === selectedSellSession) || null : null;
 
   // /settings/plugins 在未连接、未初始化、锁定、全新未创建钱包时都能打开：
   // 该路由的渲染判断放在初始化与解锁页面门禁之前，只允许读取诊断，不扩大业务方法。
@@ -683,7 +776,6 @@ function App() {
           <span className="spacer" />
           <span className="badge" data-testid="connection-state" data-state={conn}>{conn === 'connected' ? t('已连接') : conn === 'connecting' ? t('连接中') : conn === 'protocol-incompatible' ? t('协议不兼容') : t('已断开')}</span>
           {conn === 'disconnected' && <button type="button" className="ghost" onClick={() => retryConnection()}>{t('重试')}</button>}
-          <StateBadge state={conn === 'connected' ? status?.state : undefined} locked={status?.locked ?? info?.locked} />
           {info?.network && <span className="badge">{info.network} · {info?.address ? `${info.address.slice(0, 8)}…` : ''}</span>}
           <GlobalApproval wallet={{ network: info?.network, address: info?.address || status?.address }} showSettings={page === 'settings'} />
         </header>
@@ -725,6 +817,8 @@ function App() {
                 </span>
               </dd>
               <dt>{t('可用余额')}</dt><dd>{info?.availableSats ?? '—'} {t('sats')}</dd>
+              <dt>{t('总额')}</dt><dd>{info?.totalSats ?? '—'} {t('sats')}</dd>
+              <dt>{t('已占用')}</dt><dd>{info?.allocatedSats ?? '—'} {t('sats')}</dd>
               <dt>{t('查询')}</dt>
               <dd>
                 {info?.queryTime || '—'}
@@ -741,6 +835,7 @@ function App() {
       )}
 
       {page === 'sell' && (
+        <>
         <section className="card">
           <div className="section-head"><h2>{t('售卖根')}{t('（{n}）', { n: roots?.roots?.length ?? 0 })}{t('· 默认下载根：')}{defaultRootPath}</h2><button type="button" className="ghost" onClick={() => refreshRoots()}>{t('刷新目录')}</button></div>
           <p className="hint">{t('后台每 5 秒自动核对（新增/长度变化才重算）并支持 SIGHUP；这里可手动立即刷新。')}</p>
@@ -772,6 +867,28 @@ function App() {
           </table>
           <p className="hint">{t('删除仅停新售卖，不删真实文件与历史资金责任；在途会话保持原目录绑定，不改用他根同名文件。')}</p>
         </section>
+        <section className="card">
+          <h2>{t('售卖历史')}{t('（{n}）', { n: sellSessions.length })}</h2>
+          <table>
+            <thead><tr><th>{t('创建时间')}</th><th>{t('文件')}</th><th>{t('seed')}</th><th>{t('交付')}</th><th>{t('状态')}</th><th>{t('操作')}</th></tr></thead>
+            <tbody>
+              {sellSessions.map((s) => (
+                <tr key={s.sessionId}>
+                  <td>{fmtSellTime(s.createdAt)}</td>
+                  <td><button type="button" className="file-name-button mono" onClick={() => setSelectedSellSession(s.sessionId)}>{s.relativePath}</button></td>
+                  <td className="mono">{s.seedHash?.slice(0, 12)}…</td>
+                  <td>{t('付费')} {(s.deliveries || []).filter((d) => d.kind === 'paid').length} · {t('免费')} {(s.deliveries || []).filter((d) => d.kind === 'free').length}</td>
+                  <td>{sellSessionStateLabel(s.state)}</td>
+                  <td><button type="button" className="ghost" onClick={() => setSelectedSellSession(s.sessionId)}>{t('详情')}</button></td>
+                </tr>
+              ))}
+              {sellSessions.length === 0 && <tr><td colSpan={6} className="hint">{t('还没有售卖会话。')}</td></tr>}
+            </tbody>
+          </table>
+          <p className="hint">{t('按会话记录：点击文件查看会话内每次交付与收款状态。')}</p>
+          {selectedSellSessionData && <SellSessionDialog session={selectedSellSessionData} rootPathLabel={rootPath(selectedSellSessionData.rootId)} onCopy={copy} onClose={() => setSelectedSellSession(null)} />}
+        </section>
+        </>
       )}
 
       {page === 'get' && (
@@ -784,7 +901,7 @@ function App() {
             </div>
           </form>
           <table>
-            <thead><tr><th>{t('seed')}</th><th>{t('状态')}</th><th>{t('进度')}</th><th>{t('完成路径')}</th><th>{t('操作')}</th></tr></thead>
+            <thead><tr><th>{t('seed')}</th><th>{t('状态')}</th><th>{t('进度')}</th><th>{t('支出')}</th><th>{t('大小')}</th><th>{t('创建时间')}</th><th>{t('完成路径')}</th><th>{t('操作')}</th></tr></thead>
             <tbody>
               {tasks.map((task) => (
                 <tr key={task.seedHashHex}>
@@ -794,7 +911,10 @@ function App() {
                     <div className="progress"><i style={{ width: `${task.blocksTotal ? Math.round((task.blocksDone / task.blocksTotal) * 100) : 0}%` }} /></div>
                     <span className="hint">{task.blocksDone}/{task.blocksTotal}</span>
                   </td>
-                  <td className="mono">{task.finalPath || '—'}</td>
+                  <td>{task.paidSats != null ? `${task.paidSats} ${t('sats')}` : '—'}</td>
+                  <td>{task.bytes ?? '—'}</td>
+                  <td>{task.createdAt ? fmtSellTime(new Date(task.createdAt).getTime()) : '—'}{task.updatedAt && <><br /><span className="hint">{t('更新')} {fmtSellTime(new Date(task.updatedAt).getTime())}</span></>}</td>
+                  <td className="mono">{task.finalPath || '—'}{(task.recommended || []).length > 0 && <><br /><span className="hint">{t('推荐文件名')}：{task.recommended.join('、')}</span></>}</td>
                   <td>{['pending', 'running'].includes(task.state) && <button className="danger" onClick={() => cancelTask(task.seedHashHex)}>{t('取消')}</button>}</td>
                 </tr>
               ))}
@@ -833,7 +953,7 @@ function App() {
 
       {page === 'collect' && <CollectorPage />}
 
-      {page === 'settings' && <><AppearanceSettings appearance={appearance} onChange={updateAppearance} /><SettingsPage /><section className="card"><h2>应用通知</h2><div id="application-reminders-settings" /></section></>}
+      {page === 'settings' && <><AppearanceSettings appearance={appearance} onChange={updateAppearance} /><SettingsPage /><CurrentAuthorizations /><section className="card" style={{ marginTop: 12 }}><h2>应用通知</h2><div id="application-reminders-settings" /></section></>}
 
       {page === 'apps' && <MarketPage navigate={setPage} />}
       {page.startsWith('/app/') && <AppDetailPage key={page} appId={page.slice(5)} navigate={setPage} />}

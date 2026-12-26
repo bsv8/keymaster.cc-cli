@@ -198,9 +198,6 @@ export function AppDetailPage({ appId, navigate }) {
                       {detail.finishedAt ? <><dt>执行耗时</dt><dd>{detail.finishedAt - detail.receivedAt} ms</dd></> : null}
                     </dl>
                     {detail.facts && <details><summary>钱包业务解释与授权事实</summary><pre>{JSON.stringify(detail.facts, null, 2)}</pre></details>}
-                    {detail.requestMessage && <details><summary>完整请求报文</summary><pre>{JSON.stringify(detail.requestMessage, null, 2)}</pre></details>}
-                    {detail.resultMessage && <details><summary>完整响应报文</summary><pre>{JSON.stringify(detail.resultMessage, null, 2)}</pre></details>}
-                    {detail.eventMessage && <details><summary>事件报文</summary><pre>{JSON.stringify(detail.eventMessage, null, 2)}</pre></details>}
                     {refs.length > 0 && <details><summary>负载描述</summary><pre>{JSON.stringify(refs, null, 2)}</pre></details>}
                   </div> : <p className="hint">读取中…</p>)}
                 </div>;

@@ -123,7 +123,8 @@ export const PLUGIN_GRAPH = {
         "roots.add",
         "roots.list",
         "roots.remove",
-        "roots.setDefault"
+        "roots.setDefault",
+        "sell.sessions.list"
       ]
     },
     {
@@ -285,7 +286,8 @@ export const PLUGIN_GRAPH = {
         "roots.add",
         "roots.list",
         "roots.remove",
-        "roots.setDefault"
+        "roots.setDefault",
+        "sell.sessions.list"
       ],
       "dependencies": []
     },
@@ -331,7 +333,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "refreshRoots",
       "file": "web/src/main.jsx",
-      "line": 598,
+      "line": 731,
       "kind": "convenience",
       "via": "refreshCatalog"
     },
@@ -343,7 +345,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "saveDesc",
       "file": "web/src/main.jsx",
-      "line": 156,
+      "line": 282,
       "kind": "convenience",
       "via": "collectorDescribe"
     },
@@ -355,7 +357,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "flush",
       "file": "web/src/main.jsx",
-      "line": 135,
+      "line": 261,
       "kind": "convenience",
       "via": "collectorFlush"
     },
@@ -367,7 +369,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 120,
+      "line": 246,
       "kind": "convenience",
       "via": "collectorHistory"
     },
@@ -379,7 +381,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "retry",
       "file": "web/src/main.jsx",
-      "line": 145,
+      "line": 271,
       "kind": "convenience",
       "via": "collectorRetry"
     },
@@ -391,7 +393,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 118,
+      "line": 244,
       "kind": "convenience",
       "via": "collectorStatus"
     },
@@ -481,6 +483,17 @@ export const PLUGIN_GRAPH = {
       "caller": "requestLaunchInner",
       "file": "web/src/workspace.jsx",
       "line": 346,
+      "kind": "direct"
+    },
+    {
+      "method": "connect.auth.list",
+      "pluginId": "protocol",
+      "capability": "protocol.api",
+      "providerUnit": "protocol.daemon",
+      "runtime": "web",
+      "caller": "load",
+      "file": "web/src/main.jsx",
+      "line": 209,
       "kind": "direct"
     },
     {
@@ -714,7 +727,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "browse",
       "file": "web/src/main.jsx",
-      "line": 62,
+      "line": 55,
       "kind": "convenience",
       "via": "browse"
     },
@@ -726,7 +739,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 512,
+      "line": 642,
       "kind": "convenience",
       "via": "listFiles"
     },
@@ -738,7 +751,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 506,
+      "line": 636,
       "kind": "convenience",
       "via": "info"
     },
@@ -761,7 +774,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "addRootPath",
       "file": "web/src/main.jsx",
-      "line": 564,
+      "line": 697,
       "kind": "convenience",
       "via": "addRoot"
     },
@@ -773,7 +786,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 509,
+      "line": 639,
       "kind": "convenience",
       "via": "listRoots"
     },
@@ -785,7 +798,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "removeRoot",
       "file": "web/src/main.jsx",
-      "line": 589,
+      "line": 722,
       "kind": "convenience",
       "via": "removeRoot"
     },
@@ -797,9 +810,20 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "setDefault",
       "file": "web/src/main.jsx",
-      "line": 580,
+      "line": 713,
       "kind": "convenience",
       "via": "setDefaultRoot"
+    },
+    {
+      "method": "sell.sessions.list",
+      "pluginId": "sell",
+      "capability": "sell.api",
+      "providerUnit": "sell.daemon",
+      "runtime": "web",
+      "caller": "load",
+      "file": "web/src/main.jsx",
+      "line": 645,
+      "kind": "direct"
     },
     {
       "method": "settings.arbitration.list",
@@ -831,7 +855,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 236,
+      "line": 362,
       "kind": "convenience",
       "via": "getSettings"
     },
@@ -843,7 +867,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 518,
+      "line": 651,
       "kind": "convenience",
       "via": "getSettings"
     },
@@ -867,7 +891,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "reset",
       "file": "web/src/main.jsx",
-      "line": 307,
+      "line": 433,
       "kind": "convenience",
       "via": "resetSettings"
     },
@@ -879,7 +903,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "save",
       "file": "web/src/main.jsx",
-      "line": 267,
+      "line": 393,
       "kind": "convenience",
       "via": "updateSettings"
     },
@@ -903,7 +927,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 499,
+      "line": 629,
       "kind": "convenience",
       "via": "status"
     },
@@ -915,7 +939,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "cancelTask",
       "file": "web/src/main.jsx",
-      "line": 552,
+      "line": 685,
       "kind": "convenience",
       "via": "cancelTask"
     },
@@ -927,7 +951,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "submitTask",
       "file": "web/src/main.jsx",
-      "line": 542,
+      "line": 675,
       "kind": "convenience",
       "via": "createTask"
     },
@@ -939,7 +963,7 @@ export const PLUGIN_GRAPH = {
       "runtime": "web",
       "caller": "load",
       "file": "web/src/main.jsx",
-      "line": 515,
+      "line": 648,
       "kind": "convenience",
       "via": "listTasks"
     },
@@ -974,7 +998,7 @@ export const PLUGIN_GRAPH = {
       "unitId": "sell.daemon",
       "handler": "opCatalogRefresh",
       "regFile": "internal/daemon/plugin_sell.go",
-      "regLine": 58,
+      "regLine": 62,
       "implFile": "internal/daemon/dispatch.go",
       "implLine": 449,
       "runtime": "go"
@@ -1260,7 +1284,7 @@ export const PLUGIN_GRAPH = {
       "unitId": "sell.daemon",
       "handler": "opBrowse",
       "regFile": "internal/daemon/plugin_sell.go",
-      "regLine": 50,
+      "regLine": 54,
       "implFile": "internal/daemon/dispatch.go",
       "implLine": 434,
       "runtime": "go"
@@ -1304,7 +1328,7 @@ export const PLUGIN_GRAPH = {
       "unitId": "sell.daemon",
       "handler": "opPricingBatch",
       "regFile": "internal/daemon/plugin_sell.go",
-      "regLine": 76,
+      "regLine": 80,
       "implFile": "internal/daemon/dispatch.go",
       "implLine": 638,
       "runtime": "go"
@@ -1315,7 +1339,7 @@ export const PLUGIN_GRAPH = {
       "unitId": "sell.daemon",
       "handler": "opPricingClearFile",
       "regFile": "internal/daemon/plugin_sell.go",
-      "regLine": 92,
+      "regLine": 96,
       "implFile": "internal/daemon/dispatch.go",
       "implLine": 699,
       "runtime": "go"
@@ -1326,7 +1350,7 @@ export const PLUGIN_GRAPH = {
       "unitId": "sell.daemon",
       "handler": "opPricingSetDefaults",
       "regFile": "internal/daemon/plugin_sell.go",
-      "regLine": 68,
+      "regLine": 72,
       "implFile": "internal/daemon/dispatch.go",
       "implLine": 610,
       "runtime": "go"
@@ -1337,7 +1361,7 @@ export const PLUGIN_GRAPH = {
       "unitId": "sell.daemon",
       "handler": "opPricingSetFile",
       "regFile": "internal/daemon/plugin_sell.go",
-      "regLine": 84,
+      "regLine": 88,
       "implFile": "internal/daemon/dispatch.go",
       "implLine": 682,
       "runtime": "go"
@@ -1384,6 +1408,17 @@ export const PLUGIN_GRAPH = {
       "regLine": 38,
       "implFile": "internal/daemon/dispatch.go",
       "implLine": 355,
+      "runtime": "go"
+    },
+    {
+      "method": "sell.sessions.list",
+      "pluginId": "sell",
+      "unitId": "sell.daemon",
+      "handler": "opSellSessionsList",
+      "regFile": "internal/daemon/plugin_sell.go",
+      "regLine": 50,
+      "implFile": "internal/daemon/sell_history.go",
+      "implLine": 32,
       "runtime": "go"
     },
     {
@@ -7758,6 +7793,15 @@ export const PLUGIN_GRAPH = {
       "ownership": "daemon-shared-unconsolidated"
     },
     {
+      "callerHandler": "opSellSessionsList",
+      "callerPluginId": "sell",
+      "callee": "d.needInit",
+      "file": "internal/daemon/sell_history.go",
+      "line": 33,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
       "callerHandler": "opSettingsGet",
       "callerPluginId": "background",
       "callee": "d.needInit",
@@ -9668,9 +9712,18 @@ export const PLUGIN_GRAPH = {
     {
       "callerHandler": "sellAPIPlugin",
       "callerPluginId": "",
+      "callee": "d.opSellSessionsList",
+      "file": "internal/daemon/plugin_sell.go",
+      "line": 51,
+      "kind": "direct",
+      "ownership": "daemon-shared-unconsolidated"
+    },
+    {
+      "callerHandler": "sellAPIPlugin",
+      "callerPluginId": "",
       "callee": "d.opBrowse",
       "file": "internal/daemon/plugin_sell.go",
-      "line": 55,
+      "line": 59,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9679,7 +9732,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.opCatalogRefresh",
       "file": "internal/daemon/plugin_sell.go",
-      "line": 65,
+      "line": 69,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9688,7 +9741,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.opPricingSetDefaults",
       "file": "internal/daemon/plugin_sell.go",
-      "line": 73,
+      "line": 77,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9697,7 +9750,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.opPricingBatch",
       "file": "internal/daemon/plugin_sell.go",
-      "line": 81,
+      "line": 85,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9706,7 +9759,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.opPricingSetFile",
       "file": "internal/daemon/plugin_sell.go",
-      "line": 89,
+      "line": 93,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -9715,7 +9768,7 @@ export const PLUGIN_GRAPH = {
       "callerPluginId": "",
       "callee": "d.opPricingClearFile",
       "file": "internal/daemon/plugin_sell.go",
-      "line": 97,
+      "line": 101,
       "kind": "direct",
       "ownership": "daemon-shared-unconsolidated"
     },
@@ -10783,7 +10836,7 @@ export const PLUGIN_GRAPH = {
       "goHandler": {
         "handler": "opCatalogRefresh",
         "regFile": "internal/daemon/plugin_sell.go",
-        "regLine": 58,
+        "regLine": 62,
         "implFile": "internal/daemon/dispatch.go",
         "implLine": 449
       }
@@ -10920,7 +10973,9 @@ export const PLUGIN_GRAPH = {
     {
       "pluginId": "protocol",
       "method": "connect.auth.list",
-      "webCallIndexes": [],
+      "webCallIndexes": [
+        14
+      ],
       "goHandler": {
         "handler": "opConnectAuthList",
         "regFile": "internal/daemon/plugin_protocol.go",
@@ -10957,7 +11012,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "protocol",
       "method": "connect.connection.pause",
       "webCallIndexes": [
-        14
+        15
       ],
       "goHandler": {
         "handler": "opConnectConnectionPause",
@@ -10971,9 +11026,9 @@ export const PLUGIN_GRAPH = {
       "pluginId": "apps",
       "method": "connect.files.abort",
       "webCallIndexes": [
-        15,
         16,
-        17
+        17,
+        18
       ],
       "goHandler": {
         "handler": "opConnectFilesAbort",
@@ -10987,7 +11042,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "apps",
       "method": "connect.files.chunk",
       "webCallIndexes": [
-        18
+        19
       ],
       "goHandler": {
         "handler": "opConnectFilesChunk",
@@ -11001,7 +11056,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "apps",
       "method": "connect.files.finish",
       "webCallIndexes": [
-        19
+        20
       ],
       "goHandler": {
         "handler": "opConnectFilesFinish",
@@ -11015,9 +11070,9 @@ export const PLUGIN_GRAPH = {
       "pluginId": "apps",
       "method": "connect.files.prepare",
       "webCallIndexes": [
-        20,
         21,
-        22
+        22,
+        23
       ],
       "goHandler": {
         "handler": "opConnectFilesPrepare",
@@ -11031,9 +11086,9 @@ export const PLUGIN_GRAPH = {
       "pluginId": "protocol",
       "method": "connect.history.list",
       "webCallIndexes": [
-        23,
         24,
-        25
+        25,
+        26
       ],
       "goHandler": {
         "handler": "opConnectHistoryList",
@@ -11047,7 +11102,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "apps",
       "method": "connect.launch.issue",
       "webCallIndexes": [
-        26
+        27
       ],
       "goHandler": {
         "handler": "opConnectLaunchIssue",
@@ -11061,7 +11116,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "apps",
       "method": "connect.launcher.list",
       "webCallIndexes": [
-        27
+        28
       ],
       "goHandler": {
         "handler": "opConnectLauncherList",
@@ -11087,7 +11142,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "protocol",
       "method": "connect.permissions.list",
       "webCallIndexes": [
-        28
+        29
       ],
       "goHandler": {
         "handler": "opConnectPermissionsList",
@@ -11113,11 +11168,11 @@ export const PLUGIN_GRAPH = {
       "pluginId": "protocol",
       "method": "connect.request.exec",
       "webCallIndexes": [
-        29,
         30,
         31,
         32,
-        33
+        33,
+        34
       ],
       "goHandler": {
         "handler": "opConnectExec",
@@ -11143,12 +11198,12 @@ export const PLUGIN_GRAPH = {
       "pluginId": "sell",
       "method": "files.browse",
       "webCallIndexes": [
-        34
+        35
       ],
       "goHandler": {
         "handler": "opBrowse",
         "regFile": "internal/daemon/plugin_sell.go",
-        "regLine": 50,
+        "regLine": 54,
         "implFile": "internal/daemon/dispatch.go",
         "implLine": 434
       }
@@ -11157,7 +11212,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "sell",
       "method": "files.list",
       "webCallIndexes": [
-        35
+        36
       ],
       "goHandler": {
         "handler": "opFilesList",
@@ -11171,7 +11226,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "vault",
       "method": "info.get",
       "webCallIndexes": [
-        36
+        37
       ],
       "goHandler": {
         "handler": "opInfo",
@@ -11209,7 +11264,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "background",
       "method": "plugins.inspect",
       "webCallIndexes": [
-        37
+        38
       ],
       "goHandler": {
         "handler": "opPluginsInspect",
@@ -11226,7 +11281,7 @@ export const PLUGIN_GRAPH = {
       "goHandler": {
         "handler": "opPricingBatch",
         "regFile": "internal/daemon/plugin_sell.go",
-        "regLine": 76,
+        "regLine": 80,
         "implFile": "internal/daemon/dispatch.go",
         "implLine": 638
       }
@@ -11238,7 +11293,7 @@ export const PLUGIN_GRAPH = {
       "goHandler": {
         "handler": "opPricingClearFile",
         "regFile": "internal/daemon/plugin_sell.go",
-        "regLine": 92,
+        "regLine": 96,
         "implFile": "internal/daemon/dispatch.go",
         "implLine": 699
       }
@@ -11250,7 +11305,7 @@ export const PLUGIN_GRAPH = {
       "goHandler": {
         "handler": "opPricingSetDefaults",
         "regFile": "internal/daemon/plugin_sell.go",
-        "regLine": 68,
+        "regLine": 72,
         "implFile": "internal/daemon/dispatch.go",
         "implLine": 610
       }
@@ -11262,7 +11317,7 @@ export const PLUGIN_GRAPH = {
       "goHandler": {
         "handler": "opPricingSetFile",
         "regFile": "internal/daemon/plugin_sell.go",
-        "regLine": 84,
+        "regLine": 88,
         "implFile": "internal/daemon/dispatch.go",
         "implLine": 682
       }
@@ -11271,7 +11326,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "sell",
       "method": "roots.add",
       "webCallIndexes": [
-        38
+        39
       ],
       "goHandler": {
         "handler": "opRootsAdd",
@@ -11285,7 +11340,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "sell",
       "method": "roots.list",
       "webCallIndexes": [
-        39
+        40
       ],
       "goHandler": {
         "handler": "opRootsList",
@@ -11299,7 +11354,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "sell",
       "method": "roots.remove",
       "webCallIndexes": [
-        40
+        41
       ],
       "goHandler": {
         "handler": "opRootsRemove",
@@ -11313,7 +11368,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "sell",
       "method": "roots.setDefault",
       "webCallIndexes": [
-        41
+        42
       ],
       "goHandler": {
         "handler": "opRootsSetDefault",
@@ -11324,10 +11379,24 @@ export const PLUGIN_GRAPH = {
       }
     },
     {
+      "pluginId": "sell",
+      "method": "sell.sessions.list",
+      "webCallIndexes": [
+        43
+      ],
+      "goHandler": {
+        "handler": "opSellSessionsList",
+        "regFile": "internal/daemon/plugin_sell.go",
+        "regLine": 50,
+        "implFile": "internal/daemon/sell_history.go",
+        "implLine": 32
+      }
+    },
+    {
       "pluginId": "background",
       "method": "settings.arbitration.list",
       "webCallIndexes": [
-        42
+        44
       ],
       "goHandler": null
     },
@@ -11335,7 +11404,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "background",
       "method": "settings.arbitration.test",
       "webCallIndexes": [
-        43
+        45
       ],
       "goHandler": null
     },
@@ -11343,9 +11412,9 @@ export const PLUGIN_GRAPH = {
       "pluginId": "background",
       "method": "settings.get",
       "webCallIndexes": [
-        44,
-        45,
-        46
+        46,
+        47,
+        48
       ],
       "goHandler": {
         "handler": "opSettingsGet",
@@ -11359,7 +11428,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "background",
       "method": "settings.reset",
       "webCallIndexes": [
-        47
+        49
       ],
       "goHandler": {
         "handler": "opSettingsReset",
@@ -11373,7 +11442,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "background",
       "method": "settings.update",
       "webCallIndexes": [
-        48
+        50
       ],
       "goHandler": {
         "handler": "opSettingsUpdate",
@@ -11387,8 +11456,8 @@ export const PLUGIN_GRAPH = {
       "pluginId": "vault",
       "method": "status.get",
       "webCallIndexes": [
-        49,
-        50
+        51,
+        52
       ],
       "goHandler": {
         "handler": "opStatus",
@@ -11402,7 +11471,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "download",
       "method": "tasks.cancel",
       "webCallIndexes": [
-        51
+        53
       ],
       "goHandler": {
         "handler": "opTasksCancel",
@@ -11416,7 +11485,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "download",
       "method": "tasks.create",
       "webCallIndexes": [
-        52
+        54
       ],
       "goHandler": {
         "handler": "opTasksCreate",
@@ -11442,7 +11511,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "download",
       "method": "tasks.list",
       "webCallIndexes": [
-        53
+        55
       ],
       "goHandler": {
         "handler": "opTasksList",
@@ -11480,7 +11549,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "vault",
       "method": "wallet.import",
       "webCallIndexes": [
-        54
+        56
       ],
       "goHandler": {
         "handler": "opWalletImport",
@@ -11494,7 +11563,7 @@ export const PLUGIN_GRAPH = {
       "pluginId": "vault",
       "method": "wallet.unlock",
       "webCallIndexes": [
-        55
+        57
       ],
       "goHandler": {
         "handler": "opUnlock",
