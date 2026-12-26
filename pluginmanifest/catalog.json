@@ -111,6 +111,7 @@
       "files.list",
       "files.browse",
       "catalog.refresh",
+      "sell.sessions.list",
       "live.publish.begin",
       "live.publish.append",
       "live.publish.finish",

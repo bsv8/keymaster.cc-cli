@@ -47,6 +47,10 @@ func (d *Daemon) sellAPIPlugin() webloom.Plugin {
 			res, perr := d.opFilesList(ctx)
 			return res, nil, perr
 		},
+		kmapi.MethodSellSessionsList: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
+			res, perr := d.opSellSessionsList(ctx)
+			return res, nil, perr
+		},
 		kmapi.MethodFilesBrowse: func(ctx context.Context, params json.RawMessage, attachments map[string][]byte) (any, map[string][]byte, *kmapi.ErrorDetail) {
 			var p kmapi.BrowseRequest
 			if err := decodeStrict(params, &p); err != nil {
